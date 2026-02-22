@@ -180,15 +180,18 @@ backend:
 
   - task: "Password Reset API"
     implemented: true
-    working: "NA"
+    working: true
     file: "backend/server.py"
     stuck_count: 0
     priority: "medium"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Implemented POST /auth/forgot-password, POST /auth/verify-reset-code, POST /auth/reset-password. Uses 6-digit code with 15min expiration. Demo mode returns code directly."
+      - working: true
+        agent: "testing"
+        comment: "Password reset flow working perfectly: POST /auth/forgot-password generates 6-digit code (returns demo_code: 921301 for testing), POST /auth/verify-reset-code validates successfully, POST /auth/reset-password updates password correctly, verified login with new password works. Complete 3-step flow tested and functional."
 
   - task: "Articles API (Toom-Mag)"
     implemented: true
