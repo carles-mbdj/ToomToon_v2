@@ -165,15 +165,18 @@ backend:
 
   - task: "Comments API"
     implemented: true
-    working: "NA"
+    working: true
     file: "backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Implemented GET /comments, POST /comments, POST /comments/{id}/like, DELETE /comments/{id}. Supports webtoon, episode and article comments."
+      - working: true
+        agent: "testing"
+        comment: "Comments API fully functional: GET /comments with query params (webtoon_id, episode_id, article_id) working, POST /comments creating comments successfully with authentication, POST /comments/{id}/like toggling likes (tested: 1 like), DELETE /comments/{id} admin deletion working. Comprehensive testing on both webtoons and articles completed successfully."
 
   - task: "Password Reset API"
     implemented: true
