@@ -6,6 +6,10 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  Image,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,7 +17,7 @@ import { Colors } from '../../src/constants/colors';
 import { Header } from '../../src/components/Header';
 import { EpisodeItem } from '../../src/components/EpisodeItem';
 import { LoadingSpinner } from '../../src/components/LoadingSpinner';
-import { webtoonsApi, episodesApi } from '../../src/services/api';
+import { webtoonsApi, episodesApi, commentsApi } from '../../src/services/api';
 import { useAuthStore } from '../../src/store/authStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -25,7 +29,11 @@ export default function WebtoonDetailScreen() {
   
   const [webtoon, setWebtoon] = useState<any>(null);
   const [episodes, setEpisodes] = useState<any[]>([]);
+  const [comments, setComments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [newComment, setNewComment] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [showAllComments, setShowAllComments] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -33,12 +41,14 @@ export default function WebtoonDetailScreen() {
 
   const fetchData = async () => {
     try {
-      const [webtoonRes, episodesRes] = await Promise.all([
+      const [webtoonRes, episodesRes, commentsRes] = await Promise.all([
         webtoonsApi.getById(id as string),
         episodesApi.getByWebtoon(id as string),
+        commentsApi.get({ webtoon_id: id as string }),
       ]);
       setWebtoon(webtoonRes.data);
       setEpisodes(episodesRes.data);
+      setComments(commentsRes.data);
     } catch (error) {
       console.log('Error fetching webtoon:', error);
       Alert.alert('Erreur', 'Impossible de charger le webtoon');
@@ -75,6 +85,47 @@ export default function WebtoonDetailScreen() {
     router.push(`/reader/${episode.id}`);
   };
 
+  const handleAddComment = async () => {
+    if (!isAuthenticated) {
+      Alert.alert('Connexion requise', 'Connectez-vous pour commenter', [
+        { text: 'Annuler', style: 'cancel' },
+        { text: 'Connexion', onPress: () => router.push('/auth') },
+      ]);
+      return;
+    }
+
+    if (!newComment.trim()) return;
+
+    setSubmitting(true);
+    try {
+      const response = await commentsApi.create({
+        webtoon_id: id as string,
+        content: newComment.trim(),
+      });
+      setComments([response.data, ...comments]);
+      setNewComment('');
+    } catch (error) {
+      Alert.alert('Erreur', 'Impossible d\'ajouter le commentaire');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleLikeComment = async (commentId: string) => {
+    if (!isAuthenticated) {
+      Alert.alert('Connexion requise', 'Connectez-vous pour aimer');
+      return;
+    }
+    try {
+      const response = await commentsApi.like(commentId);
+      setComments(comments.map(c => 
+        c.id === commentId ? { ...c, likes: response.data.likes } : c
+      ));
+    } catch (error) {
+      console.log('Error liking:', error);
+    }
+  };
+
   if (loading) {
     return <LoadingSpinner fullScreen text="Chargement..." />;
   }
@@ -91,14 +142,23 @@ export default function WebtoonDetailScreen() {
     );
   }
 
+  const displayedComments = showAllComments ? comments : comments.slice(0, 3);
+
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
       <Header showBack showLogo={false} title={webtoon.title} />
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
         {/* Hero Section */}
         <View style={styles.hero}>
           <View style={styles.coverImage}>
-            <Ionicons name="book" size={60} color={Colors.primary} />
+            {webtoon.cover_image ? (
+              <Image source={{ uri: webtoon.cover_image }} style={styles.coverImg} />
+            ) : (
+              <Ionicons name="book" size={60} color={Colors.primary} />
+            )}
           </View>
           <View style={styles.heroInfo}>
             <Text style={styles.title}>{webtoon.title}</Text>
@@ -152,9 +212,85 @@ export default function WebtoonDetailScreen() {
           </View>
         </View>
 
+        {/* Comments Section */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Commentaires ({comments.length})</Text>
+          </View>
+
+          {/* Add Comment */}
+          <View style={styles.addComment}>
+            <TextInput
+              style={styles.commentInput}
+              placeholder="Ajouter un commentaire..."
+              placeholderTextColor={Colors.textMuted}
+              value={newComment}
+              onChangeText={setNewComment}
+              multiline
+              maxLength={500}
+            />
+            <TouchableOpacity
+              style={[styles.sendButton, (!newComment.trim() || submitting) && styles.sendButtonDisabled]}
+              onPress={handleAddComment}
+              disabled={!newComment.trim() || submitting}
+            >
+              {submitting ? (
+                <LoadingSpinner />
+              ) : (
+                <Ionicons name="send" size={18} color={Colors.white} />
+              )}
+            </TouchableOpacity>
+          </View>
+
+          {/* Comments List */}
+          {displayedComments.map((comment) => (
+            <View key={comment.id} style={styles.commentCard}>
+              <View style={styles.commentAvatar}>
+                <Text style={styles.commentAvatarText}>
+                  {comment.username?.charAt(0)?.toUpperCase() || 'U'}
+                </Text>
+              </View>
+              <View style={styles.commentContent}>
+                <View style={styles.commentHeader}>
+                  <Text style={styles.commentAuthor}>{comment.username}</Text>
+                  <Text style={styles.commentDate}>
+                    {comment.created_at ? new Date(comment.created_at).toLocaleDateString('fr-FR') : ''}
+                  </Text>
+                </View>
+                <Text style={styles.commentText}>{comment.content}</Text>
+                <TouchableOpacity
+                  style={styles.likeButton}
+                  onPress={() => handleLikeComment(comment.id)}
+                >
+                  <Ionicons name="heart-outline" size={16} color={Colors.primary} />
+                  <Text style={styles.likeCount}>{comment.likes || 0}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))}
+
+          {comments.length > 3 && !showAllComments && (
+            <TouchableOpacity
+              style={styles.showMoreButton}
+              onPress={() => setShowAllComments(true)}
+            >
+              <Text style={styles.showMoreText}>Voir tous les commentaires ({comments.length})</Text>
+              <Ionicons name="chevron-down" size={16} color={Colors.primary} />
+            </TouchableOpacity>
+          )}
+
+          {comments.length === 0 && (
+            <View style={styles.noComments}>
+              <Ionicons name="chatbubble-outline" size={40} color={Colors.textMuted} />
+              <Text style={styles.noCommentsText}>Aucun commentaire</Text>
+              <Text style={styles.noCommentsHint}>Soyez le premier à donner votre avis !</Text>
+            </View>
+          )}
+        </View>
+
         <View style={{ height: insets.bottom + 20 }} />
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -188,6 +324,12 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
     justifyContent: 'center',
     alignItems: 'center',
+    overflow: 'hidden',
+  },
+  coverImg: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
   },
   heroInfo: {
     flex: 1,
@@ -269,5 +411,113 @@ const styles = StyleSheet.create({
   },
   episodesList: {
     gap: 0,
+  },
+  // Comments styles
+  addComment: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 10,
+    marginBottom: 16,
+  },
+  commentInput: {
+    flex: 1,
+    backgroundColor: Colors.surface,
+    borderRadius: 12,
+    padding: 12,
+    color: Colors.text,
+    fontSize: 14,
+    maxHeight: 80,
+    minHeight: 44,
+  },
+  sendButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: Colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  sendButtonDisabled: {
+    backgroundColor: Colors.surfaceLight,
+  },
+  commentCard: {
+    flexDirection: 'row',
+    marginBottom: 12,
+  },
+  commentAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
+  },
+  commentAvatarText: {
+    color: Colors.white,
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+  commentContent: {
+    flex: 1,
+    backgroundColor: Colors.surface,
+    padding: 12,
+    borderRadius: 12,
+  },
+  commentHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  commentAuthor: {
+    color: Colors.text,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  commentDate: {
+    color: Colors.textMuted,
+    fontSize: 11,
+  },
+  commentText: {
+    color: Colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 18,
+    marginBottom: 8,
+  },
+  likeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  likeCount: {
+    color: Colors.primary,
+    fontSize: 12,
+  },
+  showMoreButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+  },
+  showMoreText: {
+    color: Colors.primary,
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  noComments: {
+    alignItems: 'center',
+    paddingVertical: 30,
+  },
+  noCommentsText: {
+    color: Colors.textMuted,
+    fontSize: 15,
+    marginTop: 12,
+  },
+  noCommentsHint: {
+    color: Colors.textMuted,
+    fontSize: 13,
+    marginTop: 4,
   },
 });
