@@ -139,11 +139,14 @@ backend:
     file: "backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: true
         agent: "main"
         comment: "Get all webtoons, get featured, filter by genre working"
+      - working: true
+        agent: "testing"
+        comment: "All webtoon endpoints tested successfully - GET /webtoons (8 found), GET /webtoons/featured (5 found), filtering by genre (Action: 1 found), search functionality (Lagos: 1 found), individual webtoon retrieval, and proper 404 handling for non-existent webtoons."
 
   - task: "Episodes API"
     implemented: true
@@ -151,11 +154,14 @@ backend:
     file: "backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: true
         agent: "main"
         comment: "Get episodes by webtoon, recent episodes working"
+      - working: true
+        agent: "testing"
+        comment: "All episode endpoints tested successfully - GET /webtoons/{id}/episodes (8 episodes per webtoon), GET /episodes/recent (10 recent episodes), GET /episodes/{id} with proper premium access control (free episodes accessible without auth, premium episodes require subscription with 403 Forbidden when not subscribed), proper 404 handling for non-existent episodes."
 
   - task: "Schedule/Calendar API"
     implemented: true
@@ -163,11 +169,14 @@ backend:
     file: "backend/server.py"
     stuck_count: 0
     priority: "medium"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: true
         agent: "main"
         comment: "Returns webtoons by diffusion day"
+      - working: true
+        agent: "testing"
+        comment: "Schedule API tested successfully - GET /schedule returns webtoons organized by all 7 days of the week (lundi through dimanche) with proper French day names."
 
   - task: "Subscription Plans API (Mock)"
     implemented: true
@@ -175,11 +184,14 @@ backend:
     file: "backend/server.py"
     stuck_count: 0
     priority: "medium"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: true
         agent: "main"
         comment: "Returns subscription plans, subscribe endpoint working (mock payment)"
+      - working: true
+        agent: "testing"
+        comment: "Subscription API fully tested - GET /subscriptions/plans returns 4 plans (1_month, 3_months, 6_months, 12_months), POST /subscriptions/subscribe successfully creates subscriptions with proper authentication, user database updates, and error handling for invalid plans (400 status). MOCK payment integration working as expected."
 
   - task: "Database Seeding"
     implemented: true
