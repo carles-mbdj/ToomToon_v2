@@ -162,7 +162,7 @@ export default function SettingsScreen() {
           <SettingItem
             icon="language-outline"
             title="Langue"
-            subtitle="Fran\u00e7ais"
+            subtitle="Français"
             onPress={() => {}}
           />
           <SettingItem
