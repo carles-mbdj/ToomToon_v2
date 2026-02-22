@@ -36,6 +36,12 @@ export default function RootLayout() {
           <Stack.Screen name="reader/[id]" options={{ animation: 'fade' }} />
           <Stack.Screen name="search" options={{ animation: 'slide_from_right' }} />
           <Stack.Screen name="settings" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="admin/index" options={{ animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="admin/dashboard" />
+          <Stack.Screen name="admin/webtoons" />
+          <Stack.Screen name="admin/users" />
+          <Stack.Screen name="admin/subscriptions" />
+          <Stack.Screen name="admin/episodes" />
         </Stack>
       </View>
     </SafeAreaProvider>
