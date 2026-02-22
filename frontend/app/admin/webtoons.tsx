@@ -292,6 +292,25 @@ export default function AdminWebtoons() {
                 numberOfLines={4}
               />
 
+              <Text style={styles.label}>Image de couverture</Text>
+              <TouchableOpacity style={styles.imagePickerButton} onPress={pickImage}>
+                {formData.cover_image ? (
+                  <View style={styles.coverPreviewContainer}>
+                    <Image source={{ uri: formData.cover_image }} style={styles.coverPreview} />
+                    <View style={styles.changeImageOverlay}>
+                      <Ionicons name="camera" size={20} color={Colors.white} />
+                      <Text style={styles.changeImageText}>Changer</Text>
+                    </View>
+                  </View>
+                ) : (
+                  <View style={styles.imagePickerPlaceholder}>
+                    <Ionicons name="image-outline" size={40} color={Colors.textMuted} />
+                    <Text style={styles.imagePickerText}>Ajouter une image</Text>
+                    <Text style={styles.imagePickerHint}>Format 3:4 recommandé</Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+
               <Text style={styles.label}>Jour de diffusion</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.genreScroll}>
                 {DAYS.map((day) => (
