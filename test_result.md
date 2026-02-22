@@ -334,14 +334,78 @@ frontend:
     priority: "low"
     needs_retesting: false
 
+  - task: "Webtoon Detail with Comments"
+    implemented: true
+    working: "NA"
+    file: "frontend/app/webtoon/[id].tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Added comments section to webtoon detail page. Users can add, like comments. Shows cover image if available."
+
+  - task: "Magazine Screen (Toom-Mag)"
+    implemented: true
+    working: "NA"
+    file: "frontend/app/magazine.tsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Magazine/blog screen with articles listing by category. Featured articles section."
+
+  - task: "Article Detail Screen"
+    implemented: true
+    working: "NA"
+    file: "frontend/app/article/[id].tsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Article detail with comments section."
+
+  - task: "Forgot Password Screen"
+    implemented: true
+    working: "NA"
+    file: "frontend/app/forgot-password.tsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "3-step password reset flow: email, code verification, new password."
+
+  - task: "Admin Webtoon Image Upload"
+    implemented: true
+    working: "NA"
+    file: "frontend/app/admin/webtoons.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Added expo-image-picker for cover image selection in admin webtoon form. Stores base64."
+
 metadata:
   created_by: "main_agent"
-  version: "1.0"
-  test_sequence: 2
+  version: "1.1"
+  test_sequence: 3
   run_ui: false
 
 test_plan:
-  current_focus: []
+  current_focus:
+    - "Image Upload API (Webtoon cover, Episode pages)"
+    - "Comments API"
+    - "Password Reset API"
+    - "Articles API (Toom-Mag)"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
@@ -351,3 +415,5 @@ agent_communication:
     message: "ToomToon MVP completed. Backend APIs and Frontend screens all implemented. Need backend testing for auth, webtoons, episodes and subscription APIs."
   - agent: "testing"
     message: "Backend testing completed successfully! All 17 core API endpoints tested with 100% pass rate. Comprehensive testing included: Health check, database seeding, user auth (registration/login/JWT), webtoons CRUD with filtering and search, episode management with premium access control, schedule API, subscription management with MOCK payment processing. Additional edge case testing passed (6/6): error handling, validation, unauthorized access protection. All authentication flows, premium content access control, and business logic working correctly. No critical issues found."
+  - agent: "main"
+    message: "Implemented 4 new features: 1) Image Upload for webtoons/episodes, 2) Comments system on webtoons and articles, 3) Toom-Mag magazine section with articles, 4) Forgot password flow. Backend endpoints and frontend screens all added. Need testing for new APIs: comments, articles, password reset, and image upload."
