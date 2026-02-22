@@ -150,15 +150,18 @@ backend:
 
   - task: "Image Upload API (Webtoon cover, Episode pages)"
     implemented: true
-    working: "NA"
+    working: true
     file: "backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Implemented endpoints PUT /admin/webtoons/{id}/cover, PUT /admin/episodes/{id}/pages and POST /admin/episodes/{id}/pages/add. Uses body JSON with base64 images."
+      - working: true
+        agent: "testing"
+        comment: "All image upload endpoints tested successfully: PUT /admin/webtoons/{id}/cover (webtoon cover upload), PUT /admin/episodes/{id}/pages (multiple episode pages upload - 3 pages), POST /admin/episodes/{id}/pages/add (single page addition - total 4 pages). Base64 image handling working correctly with proper admin authentication."
 
   - task: "Comments API"
     implemented: true
