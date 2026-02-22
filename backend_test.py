@@ -11,7 +11,7 @@ import sys
 from typing import Dict, List, Optional
 
 # Base URL from frontend environment
-BASE_URL = "https://ui-components-27.preview.emergentagent.com/api"
+BASE_URL = "https://african-webtoons.preview.emergentagent.com/api"
 
 class ToomToonAPITester:
     def __init__(self):

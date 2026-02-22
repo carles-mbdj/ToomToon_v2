@@ -6,7 +6,7 @@ Test premium episode access without subscription
 import requests
 import json
 
-BASE_URL = "https://ui-components-27.preview.emergentagent.com/api"
+BASE_URL = "https://african-webtoons.preview.emergentagent.com/api"
 
 def test_premium_access_without_subscription():
     """Test accessing premium episodes without subscription"""

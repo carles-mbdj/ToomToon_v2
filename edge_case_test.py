@@ -6,7 +6,7 @@ Additional edge case tests for ToomToon API
 import requests
 import json
 
-BASE_URL = "https://ui-components-27.preview.emergentagent.com/api"
+BASE_URL = "https://african-webtoons.preview.emergentagent.com/api"
 
 def test_edge_cases():
     """Test error cases and edge scenarios"""
