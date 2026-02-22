@@ -896,7 +896,13 @@ async def get_all_subscriptions(
     for sub in subscriptions:
         user = await db.users.find_one({"id": sub["user_id"]})
         result.append({
-            **sub,
+            "id": sub.get("id"),
+            "user_id": sub.get("user_id"),
+            "plan": sub.get("plan"),
+            "price": sub.get("price"),
+            "start_date": sub.get("start_date"),
+            "end_date": sub.get("end_date"),
+            "status": sub.get("status"),
             "user_email": user["email"] if user else "Unknown",
             "user_name": user["username"] if user else "Unknown"
         })
