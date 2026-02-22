@@ -1408,6 +1408,108 @@ async def seed_database():
             {"$set": {"total_episodes": num_episodes}}
         )
     
+    # Create demo articles for Toom-Mag
+    await db.articles.delete_many({})
+    
+    demo_articles = [
+        {
+            "title": "Rencontre avec Amara Diallo",
+            "subtitle": "L'auteur de 'Le Royaume de Kush' se confie",
+            "content": """Amara Diallo, le créateur du webtoon à succès 'Le Royaume de Kush', nous ouvre les portes de son univers créatif.
+
+**ToomToon**: Comment est née l'idée du Royaume de Kush?
+
+**Amara**: J'ai toujours été fasciné par l'histoire de Nubie et du royaume de Kush. C'est une civilisation extraordinaire qui a rivalisé avec l'Égypte antique, mais qui reste méconnue. Je voulais la faire découvrir à travers une aventure épique.
+
+**ToomToon**: Qu'est-ce qui vous inspire au quotidien?
+
+**Amara**: La richesse de l'histoire africaine est une source inépuisable d'inspiration. Chaque royaume, chaque tradition recèle des histoires incroyables qui n'attendent qu'à être racontées.""",
+            "category": "interview",
+            "author": "Équipe ToomToon",
+            "featured": True,
+            "views": 3200
+        },
+        {
+            "title": "Les 10 webtoons africains à suivre en 2025",
+            "subtitle": "Notre sélection des séries incontournables",
+            "content": """Découvrez notre sélection des meilleurs webtoons africains de cette année!
+
+1. **Le Royaume de Kush** - Une épopée historique captivante
+2. **Lagos Dreams** - Romance moderne au Nigeria  
+3. **Les Gardiens du Sahel** - Fantastique et pouvoirs ancestraux
+4. **Safari Spatial** - Science-fiction africaine
+5. **L'Oracle de Tombouctou** - Mystères et manuscrits anciens
+
+Ces séries représentent le meilleur de la créativité africaine dans l'univers du webtoon.""",
+            "category": "review",
+            "author": "Équipe ToomToon",
+            "featured": True,
+            "views": 5600
+        },
+        {
+            "title": "Dans les coulisses de ToomToon",
+            "subtitle": "Comment sont créés vos webtoons préférés",
+            "content": """Plongez dans les coulisses de la création d'un webtoon!
+
+**L'écriture du scénario**
+Tout commence par une idée. Nos auteurs développent leurs histoires sur plusieurs mois, créant des personnages attachants et des intrigues captivantes.
+
+**Le dessin**
+Chaque planche est dessinée à la main ou numériquement. Un épisode peut nécessiter jusqu'à 60 heures de travail!
+
+**La colorisation**
+Les couleurs donnent vie aux dessins. Nos coloristes utilisent des palettes spécialement créées pour chaque série.
+
+**La publication**
+Une fois validé, l'épisode est mis en ligne pour votre plus grand plaisir!""",
+            "category": "behind_scenes",
+            "author": "Équipe ToomToon",
+            "featured": False,
+            "views": 2100
+        },
+        {
+            "title": "Nouveaux épisodes cette semaine",
+            "subtitle": "Ne ratez pas les dernières sorties",
+            "content": """Voici les épisodes disponibles cette semaine sur ToomToon:
+
+**Lundi** - Le Royaume de Kush, Épisode 15
+**Mardi** - Lagos Dreams, Épisode 12
+**Mercredi** - Les Gardiens du Sahel, Épisode 20
+**Jeudi** - Kinshasa Beat, Épisode 8
+**Vendredi** - L'Oracle de Tombouctou, Épisode 10
+**Samedi** - Safari Spatial, Épisode 9
+**Dimanche** - Le Secret des Ancêtres, Épisode 7
+
+Bonne lecture!""",
+            "category": "news",
+            "author": "Équipe ToomToon",
+            "featured": False,
+            "views": 1800
+        },
+        {
+            "title": "Le webtoon africain: un art en pleine expansion",
+            "subtitle": "Analyse d'un phénomène culturel",
+            "content": """Le webtoon africain connaît une croissance exceptionnelle ces dernières années.
+
+**Un marché en plein essor**
+De plus en plus de lecteurs se tournent vers les webtoons africains, attirés par des histoires authentiques et des représentations culturelles riches.
+
+**Des auteurs talentueux**
+L'Afrique regorge de talents artistiques. Nos auteurs combinent techniques modernes et traditions narratives africaines pour créer des œuvres uniques.
+
+**L'avenir du webtoon africain**
+Avec des plateformes comme ToomToon, le webtoon africain a un bel avenir devant lui. Nous sommes fiers de contribuer à cette révolution culturelle.""",
+            "category": "news",
+            "author": "Équipe ToomToon",
+            "featured": False,
+            "views": 4200
+        }
+    ]
+    
+    for a_data in demo_articles:
+        article = Article(**a_data)
+        await db.articles.insert_one(article.dict())
+    
     return {"success": True, "message": "Base de données initialisée avec les données de démonstration"}
 
 # ==================== HEALTH CHECK ====================
