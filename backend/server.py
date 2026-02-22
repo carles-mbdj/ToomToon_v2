@@ -673,16 +673,29 @@ async def get_admin_stats(admin: User = Depends(require_admin)):
     for w in webtoons:
         total_views += w.get("views", 0)
     
+    # Format recent users (remove _id and convert dates)
+    formatted_users = []
+    for u in recent_users:
+        created_at = u.get("created_at")
+        formatted_users.append({
+            "id": u.get("id"),
+            "username": u.get("username"),
+            "email": u.get("email"),
+            "created_at": created_at.isoformat() if created_at else None
+        })
+    
     # Format recent subscriptions (remove _id)
     formatted_subs = []
     for s in recent_subscriptions:
+        start_date = s.get("start_date")
+        end_date = s.get("end_date")
         formatted_subs.append({
             "id": s.get("id"),
             "user_id": s.get("user_id"),
             "plan": s.get("plan"),
             "price": s.get("price"),
-            "start_date": s.get("start_date"),
-            "end_date": s.get("end_date"),
+            "start_date": start_date.isoformat() if start_date else None,
+            "end_date": end_date.isoformat() if end_date else None,
             "status": s.get("status")
         })
     
@@ -693,7 +706,7 @@ async def get_admin_stats(admin: User = Depends(require_admin)):
         "active_subscriptions": active_subscriptions,
         "total_revenue": total_revenue,
         "total_views": total_views,
-        "recent_users": [{"id": u["id"], "username": u["username"], "email": u["email"], "created_at": u.get("created_at")} for u in recent_users],
+        "recent_users": formatted_users,
         "recent_subscriptions": formatted_subs
     }
 
