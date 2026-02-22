@@ -240,7 +240,7 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
         user = await db.users.find_one({"id": payload["user_id"]})
         if user:
             return User(**user)
-    except:
+    except Exception:
         pass
     return None
 
@@ -252,7 +252,7 @@ async def require_admin(credentials: HTTPAuthorizationCredentials = Depends(secu
         user = await db.users.find_one({"id": payload["user_id"]})
         if user and user.get("is_admin"):
             return User(**user)
-    except:
+    except Exception:
         pass
     raise HTTPException(status_code=403, detail="Accès administrateur requis")
 
