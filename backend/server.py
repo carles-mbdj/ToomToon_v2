@@ -908,16 +908,25 @@ async def delete_article(
 
 # ==================== IMAGE UPLOAD ====================
 
+class CoverImageUpdate(BaseModel):
+    cover_image: str
+
+class EpisodePagesUpdate(BaseModel):
+    pages: List[str]
+
+class SinglePageAdd(BaseModel):
+    page_image: str
+
 @api_router.put("/admin/webtoons/{webtoon_id}/cover")
 async def update_webtoon_cover(
     webtoon_id: str,
-    cover_image: str,
+    data: CoverImageUpdate,
     admin: User = Depends(require_admin)
 ):
     """Update webtoon cover image (base64)"""
     result = await db.webtoons.update_one(
         {"id": webtoon_id},
-        {"$set": {"cover_image": cover_image}}
+        {"$set": {"cover_image": data.cover_image}}
     )
     if result.modified_count == 0:
         raise HTTPException(status_code=404, detail="Webtoon non trouvé")
@@ -926,22 +935,22 @@ async def update_webtoon_cover(
 @api_router.put("/admin/episodes/{episode_id}/pages")
 async def update_episode_pages(
     episode_id: str,
-    pages: List[str],
+    data: EpisodePagesUpdate,
     admin: User = Depends(require_admin)
 ):
     """Update episode pages (list of base64 images)"""
     result = await db.episodes.update_one(
         {"id": episode_id},
-        {"$set": {"pages": pages}}
+        {"$set": {"pages": data.pages}}
     )
     if result.modified_count == 0:
         raise HTTPException(status_code=404, detail="Episode non trouvé")
-    return {"success": True, "page_count": len(pages)}
+    return {"success": True, "page_count": len(data.pages)}
 
 @api_router.post("/admin/episodes/{episode_id}/pages/add")
 async def add_episode_page(
     episode_id: str,
-    page_image: str,
+    data: SinglePageAdd,
     admin: User = Depends(require_admin)
 ):
     """Add a single page to episode"""
@@ -950,7 +959,7 @@ async def add_episode_page(
         raise HTTPException(status_code=404, detail="Episode non trouvé")
     
     pages = episode.get("pages", [])
-    pages.append(page_image)
+    pages.append(data.page_image)
     
     await db.episodes.update_one(
         {"id": episode_id},
