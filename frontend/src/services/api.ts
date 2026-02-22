@@ -133,11 +133,22 @@ export const adminApi = {
   createWebtoon: (data: any) => api.post('/admin/webtoons', data),
   updateWebtoon: (id: string, data: any) => api.put(`/admin/webtoons/${id}`, data),
   deleteWebtoon: (id: string) => api.delete(`/admin/webtoons/${id}`),
+  updateWebtoonCover: (id: string, cover_image: string) =>
+    api.put(`/admin/webtoons/${id}/cover`, null, { params: { cover_image } }),
   
   // Episodes
   createEpisode: (data: any) => api.post('/admin/episodes', data),
   updateEpisode: (id: string, data: any) => api.put(`/admin/episodes/${id}`, data),
   deleteEpisode: (id: string) => api.delete(`/admin/episodes/${id}`),
+  updateEpisodePages: (id: string, pages: string[]) =>
+    api.put(`/admin/episodes/${id}/pages`, null, { params: { pages: JSON.stringify(pages) } }),
+  addEpisodePage: (id: string, page_image: string) =>
+    api.post(`/admin/episodes/${id}/pages/add`, null, { params: { page_image } }),
+  
+  // Articles
+  createArticle: (data: any) => api.post('/admin/articles', data),
+  updateArticle: (id: string, data: any) => api.put(`/admin/articles/${id}`, data),
+  deleteArticle: (id: string) => api.delete(`/admin/articles/${id}`),
   
   // Subscriptions
   getSubscriptions: (params?: { skip?: number; limit?: number; status?: string }) =>
