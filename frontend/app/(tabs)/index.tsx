@@ -79,7 +79,7 @@ export default function HomeScreen() {
           >
             <Ionicons name="person-circle" size={24} color={Colors.white} />
             <Text style={styles.authBannerText}>
-              Inscrivez-vous pour acc\u00e9der \u00e0 tous les \u00e9pisodes
+              Inscrivez-vous pour accéder à tous les épisodes
             </Text>
             <Ionicons name="chevron-forward" size={20} color={Colors.white} />
           </TouchableOpacity>
@@ -87,7 +87,7 @@ export default function HomeScreen() {
 
         {/* Featured Webtoons Carousel */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Webtoons en Exclusivit\u00e9</Text>
+          <Text style={styles.sectionTitle}>Webtoons en Exclusivité</Text>
           <FlatList
             horizontal
             data={featuredWebtoons}
