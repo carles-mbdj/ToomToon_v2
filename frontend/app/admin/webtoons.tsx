@@ -199,7 +199,11 @@ export default function AdminWebtoons() {
         {webtoons.map((webtoon) => (
           <View key={webtoon.id} style={styles.webtoonCard}>
             <View style={styles.webtoonImage}>
-              <Ionicons name="book" size={30} color={Colors.primary} />
+              {webtoon.cover_image ? (
+                <Image source={{ uri: webtoon.cover_image }} style={styles.coverImg} />
+              ) : (
+                <Ionicons name="book" size={30} color={Colors.primary} />
+              )}
             </View>
             <View style={styles.webtoonInfo}>
               <Text style={styles.webtoonTitle}>{webtoon.title}</Text>
