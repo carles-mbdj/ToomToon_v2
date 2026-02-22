@@ -154,7 +154,7 @@ export default function HomeScreen() {
         {/* Magazine Section */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Magazine du Webtoon</Text>
-          <View style={styles.magazineCard}>
+          <TouchableOpacity style={styles.magazineCard} onPress={() => router.push('/magazine')}>
             <View style={styles.magazineIcon}>
               <Ionicons name="newspaper" size={40} color={Colors.primary} />
             </View>
@@ -165,7 +165,7 @@ export default function HomeScreen() {
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={24} color={Colors.textMuted} />
-          </View>
+          </TouchableOpacity>
         </View>
 
         <View style={{ height: 20 }} />
