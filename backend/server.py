@@ -26,6 +26,10 @@ db = client[os.environ.get('DB_NAME', 'toomtoon_db')]
 JWT_SECRET = os.environ.get('JWT_SECRET', secrets.token_hex(32))
 JWT_ALGORITHM = "HS256"
 
+# Admin credentials (in production, use environment variables)
+ADMIN_EMAIL = os.environ.get('ADMIN_EMAIL', 'admin@toomtoon.com')
+ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', 'admin123')
+
 # Create the main app without a prefix
 app = FastAPI(title="ToomToon API")
 
@@ -49,17 +53,33 @@ class User(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     email: str
     username: str
+    is_admin: bool = False
     created_at: datetime = Field(default_factory=datetime.utcnow)
     subscription_type: Optional[str] = None
     subscription_end: Optional[datetime] = None
+    notifications_enabled: bool = True
+    language: str = "fr"
 
 class UserResponse(BaseModel):
     id: str
     email: str
     username: str
+    is_admin: bool = False
     subscription_type: Optional[str] = None
     subscription_end: Optional[datetime] = None
+    notifications_enabled: bool = True
+    language: str = "fr"
     token: Optional[str] = None
+
+class UserUpdate(BaseModel):
+    username: Optional[str] = None
+    email: Optional[EmailStr] = None
+    notifications_enabled: Optional[bool] = None
+    language: Optional[str] = None
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str
 
 class Episode(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
@@ -79,6 +99,12 @@ class EpisodeCreate(BaseModel):
     thumbnail: Optional[str] = None
     pages: List[str] = []
     is_free: bool = False
+
+class EpisodeUpdate(BaseModel):
+    title: Optional[str] = None
+    thumbnail: Optional[str] = None
+    pages: Optional[List[str]] = None
+    is_free: Optional[bool] = None
 
 class Webtoon(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
@@ -104,6 +130,16 @@ class WebtoonCreate(BaseModel):
     status: str = "ongoing"
     diffusion_day: Optional[str] = None
 
+class WebtoonUpdate(BaseModel):
+    title: Optional[str] = None
+    author: Optional[str] = None
+    genre: Optional[str] = None
+    description: Optional[str] = None
+    cover_image: Optional[str] = None
+    season: Optional[int] = None
+    status: Optional[str] = None
+    diffusion_day: Optional[str] = None
+
 class Subscription(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     user_id: str
@@ -124,15 +160,25 @@ class ReadingHistory(BaseModel):
     last_page: int = 0
     read_at: datetime = Field(default_factory=datetime.utcnow)
 
+class Notification(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    title: str
+    message: str
+    type: str = "info"  # info, new_episode, subscription, system
+    read: bool = False
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
 # ==================== HELPERS ====================
 
 def hash_password(password: str) -> str:
     return hashlib.sha256(password.encode()).hexdigest()
 
-def create_token(user_id: str, email: str) -> str:
+def create_token(user_id: str, email: str, is_admin: bool = False) -> str:
     payload = {
         "user_id": user_id,
         "email": email,
+        "is_admin": is_admin,
         "exp": datetime.utcnow() + timedelta(days=30)
     }
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
@@ -148,6 +194,18 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
     except:
         pass
     return None
+
+async def require_admin(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    if not credentials:
+        raise HTTPException(status_code=401, detail="Non authentifié")
+    try:
+        payload = jwt.decode(credentials.credentials, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        user = await db.users.find_one({"id": payload["user_id"]})
+        if user and user.get("is_admin"):
+            return User(**user)
+    except:
+        pass
+    raise HTTPException(status_code=403, detail="Accès administrateur requis")
 
 # ==================== AUTH ROUTES ====================
 
@@ -185,13 +243,16 @@ async def login(credentials: UserLogin):
     if not user:
         raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect")
     
-    token = create_token(user["id"], user["email"])
+    token = create_token(user["id"], user["email"], user.get("is_admin", False))
     return UserResponse(
         id=user["id"],
         email=user["email"],
         username=user["username"],
+        is_admin=user.get("is_admin", False),
         subscription_type=user.get("subscription_type"),
         subscription_end=user.get("subscription_end"),
+        notifications_enabled=user.get("notifications_enabled", True),
+        language=user.get("language", "fr"),
         token=token
     )
 
@@ -203,9 +264,103 @@ async def get_me(current_user: User = Depends(get_current_user)):
         id=current_user.id,
         email=current_user.email,
         username=current_user.username,
+        is_admin=current_user.is_admin,
         subscription_type=current_user.subscription_type,
-        subscription_end=current_user.subscription_end
+        subscription_end=current_user.subscription_end,
+        notifications_enabled=current_user.notifications_enabled,
+        language=current_user.language
     )
+
+# ==================== USER SETTINGS ROUTES ====================
+
+@api_router.put("/user/profile", response_model=UserResponse)
+async def update_profile(
+    update_data: UserUpdate,
+    current_user: User = Depends(get_current_user)
+):
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Non authentifié")
+    
+    update_dict = {k: v for k, v in update_data.dict().items() if v is not None}
+    
+    if "email" in update_dict:
+        existing = await db.users.find_one({"email": update_dict["email"], "id": {"$ne": current_user.id}})
+        if existing:
+            raise HTTPException(status_code=400, detail="Email déjà utilisé")
+    
+    if update_dict:
+        await db.users.update_one({"id": current_user.id}, {"$set": update_dict})
+    
+    updated_user = await db.users.find_one({"id": current_user.id})
+    return UserResponse(**updated_user)
+
+@api_router.put("/user/password")
+async def change_password(
+    password_data: PasswordChange,
+    current_user: User = Depends(get_current_user)
+):
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Non authentifié")
+    
+    user = await db.users.find_one({
+        "id": current_user.id,
+        "password_hash": hash_password(password_data.current_password)
+    })
+    
+    if not user:
+        raise HTTPException(status_code=400, detail="Mot de passe actuel incorrect")
+    
+    await db.users.update_one(
+        {"id": current_user.id},
+        {"$set": {"password_hash": hash_password(password_data.new_password)}}
+    )
+    
+    return {"success": True, "message": "Mot de passe modifié avec succès"}
+
+@api_router.delete("/user/account")
+async def delete_account(current_user: User = Depends(get_current_user)):
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Non authentifié")
+    
+    # Delete user data
+    await db.reading_history.delete_many({"user_id": current_user.id})
+    await db.subscriptions.delete_many({"user_id": current_user.id})
+    await db.notifications.delete_many({"user_id": current_user.id})
+    await db.users.delete_one({"id": current_user.id})
+    
+    return {"success": True, "message": "Compte supprimé avec succès"}
+
+# ==================== NOTIFICATIONS ROUTES ====================
+
+@api_router.get("/notifications")
+async def get_notifications(current_user: User = Depends(get_current_user)):
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Non authentifié")
+    
+    notifications = await db.notifications.find({"user_id": current_user.id}).sort("created_at", -1).to_list(50)
+    return notifications
+
+@api_router.put("/notifications/{notification_id}/read")
+async def mark_notification_read(notification_id: str, current_user: User = Depends(get_current_user)):
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Non authentifié")
+    
+    await db.notifications.update_one(
+        {"id": notification_id, "user_id": current_user.id},
+        {"$set": {"read": True}}
+    )
+    return {"success": True}
+
+@api_router.put("/notifications/read-all")
+async def mark_all_notifications_read(current_user: User = Depends(get_current_user)):
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Non authentifié")
+    
+    await db.notifications.update_many(
+        {"user_id": current_user.id},
+        {"$set": {"read": True}}
+    )
+    return {"success": True}
 
 # ==================== WEBTOON ROUTES ====================
 
@@ -429,6 +584,14 @@ async def get_reading_history(current_user: User = Depends(get_current_user)):
             })
     return result
 
+@api_router.delete("/history")
+async def clear_reading_history(current_user: User = Depends(get_current_user)):
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Non authentifié")
+    
+    await db.reading_history.delete_many({"user_id": current_user.id})
+    return {"success": True, "message": "Historique effacé"}
+
 # ==================== CALENDAR/SCHEDULE ====================
 
 @api_router.get("/schedule")
@@ -439,6 +602,293 @@ async def get_schedule():
         webtoons = await db.webtoons.find({"diffusion_day": day, "status": "ongoing"}).to_list(10)
         schedule[day] = [Webtoon(**w).dict() for w in webtoons]
     return schedule
+
+# ==================== ADMIN ROUTES ====================
+
+@api_router.post("/admin/login")
+async def admin_login(credentials: UserLogin):
+    """Special admin login endpoint"""
+    # Check for default admin
+    if credentials.email == ADMIN_EMAIL and credentials.password == ADMIN_PASSWORD:
+        # Create or get admin user
+        admin = await db.users.find_one({"email": ADMIN_EMAIL})
+        if not admin:
+            admin_user = User(
+                email=ADMIN_EMAIL,
+                username="Admin",
+                is_admin=True
+            )
+            admin_dict = admin_user.dict()
+            admin_dict["password_hash"] = hash_password(ADMIN_PASSWORD)
+            await db.users.insert_one(admin_dict)
+            admin = admin_dict
+        
+        token = create_token(admin["id"], admin["email"], True)
+        return {
+            "id": admin["id"],
+            "email": admin["email"],
+            "username": admin.get("username", "Admin"),
+            "is_admin": True,
+            "token": token
+        }
+    
+    # Check database for admin user
+    user = await db.users.find_one({
+        "email": credentials.email,
+        "password_hash": hash_password(credentials.password),
+        "is_admin": True
+    })
+    
+    if not user:
+        raise HTTPException(status_code=401, detail="Identifiants administrateur invalides")
+    
+    token = create_token(user["id"], user["email"], True)
+    return {
+        "id": user["id"],
+        "email": user["email"],
+        "username": user["username"],
+        "is_admin": True,
+        "token": token
+    }
+
+@api_router.get("/admin/stats")
+async def get_admin_stats(admin: User = Depends(require_admin)):
+    """Get dashboard statistics"""
+    total_users = await db.users.count_documents({})
+    total_webtoons = await db.webtoons.count_documents({})
+    total_episodes = await db.episodes.count_documents({})
+    active_subscriptions = await db.subscriptions.count_documents({"status": "active"})
+    
+    # Get recent activity
+    recent_users = await db.users.find().sort("created_at", -1).limit(5).to_list(5)
+    recent_subscriptions = await db.subscriptions.find().sort("start_date", -1).limit(5).to_list(5)
+    
+    # Calculate revenue (mock)
+    subscriptions = await db.subscriptions.find({"status": "active"}).to_list(1000)
+    total_revenue = sum(s.get("price", 0) for s in subscriptions)
+    
+    # Views stats
+    total_views = 0
+    webtoons = await db.webtoons.find().to_list(100)
+    for w in webtoons:
+        total_views += w.get("views", 0)
+    
+    return {
+        "total_users": total_users,
+        "total_webtoons": total_webtoons,
+        "total_episodes": total_episodes,
+        "active_subscriptions": active_subscriptions,
+        "total_revenue": total_revenue,
+        "total_views": total_views,
+        "recent_users": [{"id": u["id"], "username": u["username"], "email": u["email"], "created_at": u.get("created_at")} for u in recent_users],
+        "recent_subscriptions": recent_subscriptions
+    }
+
+@api_router.get("/admin/users")
+async def get_all_users(
+    skip: int = 0,
+    limit: int = 20,
+    search: Optional[str] = None,
+    admin: User = Depends(require_admin)
+):
+    """Get all users (admin only)"""
+    query = {}
+    if search:
+        query["$or"] = [
+            {"username": {"$regex": search, "$options": "i"}},
+            {"email": {"$regex": search, "$options": "i"}}
+        ]
+    
+    total = await db.users.count_documents(query)
+    users = await db.users.find(query).skip(skip).limit(limit).sort("created_at", -1).to_list(limit)
+    
+    return {
+        "total": total,
+        "users": [{
+            "id": u["id"],
+            "email": u["email"],
+            "username": u["username"],
+            "is_admin": u.get("is_admin", False),
+            "subscription_type": u.get("subscription_type"),
+            "subscription_end": u.get("subscription_end"),
+            "created_at": u.get("created_at")
+        } for u in users]
+    }
+
+@api_router.delete("/admin/users/{user_id}")
+async def delete_user(user_id: str, admin: User = Depends(require_admin)):
+    """Delete a user (admin only)"""
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="Utilisateur non trouvé")
+    
+    if user.get("is_admin"):
+        raise HTTPException(status_code=400, detail="Impossible de supprimer un administrateur")
+    
+    await db.reading_history.delete_many({"user_id": user_id})
+    await db.subscriptions.delete_many({"user_id": user_id})
+    await db.notifications.delete_many({"user_id": user_id})
+    await db.users.delete_one({"id": user_id})
+    
+    return {"success": True, "message": "Utilisateur supprimé"}
+
+@api_router.put("/admin/users/{user_id}/subscription")
+async def update_user_subscription(
+    user_id: str,
+    plan: str,
+    admin: User = Depends(require_admin)
+):
+    """Update user subscription (admin only)"""
+    if plan not in SUBSCRIPTION_PLANS and plan != "none":
+        raise HTTPException(status_code=400, detail="Plan invalide")
+    
+    if plan == "none":
+        await db.users.update_one(
+            {"id": user_id},
+            {"$set": {"subscription_type": None, "subscription_end": None}}
+        )
+    else:
+        plan_data = SUBSCRIPTION_PLANS[plan]
+        end_date = datetime.utcnow() + timedelta(days=plan_data["days"])
+        await db.users.update_one(
+            {"id": user_id},
+            {"$set": {"subscription_type": plan, "subscription_end": end_date}}
+        )
+    
+    return {"success": True}
+
+# ==================== ADMIN WEBTOON MANAGEMENT ====================
+
+@api_router.post("/admin/webtoons", response_model=Webtoon)
+async def admin_create_webtoon(
+    webtoon_data: WebtoonCreate,
+    admin: User = Depends(require_admin)
+):
+    """Create a new webtoon (admin only)"""
+    webtoon = Webtoon(**webtoon_data.dict())
+    await db.webtoons.insert_one(webtoon.dict())
+    return webtoon
+
+@api_router.put("/admin/webtoons/{webtoon_id}")
+async def admin_update_webtoon(
+    webtoon_id: str,
+    webtoon_data: WebtoonUpdate,
+    admin: User = Depends(require_admin)
+):
+    """Update a webtoon (admin only)"""
+    update_dict = {k: v for k, v in webtoon_data.dict().items() if v is not None}
+    
+    if not update_dict:
+        raise HTTPException(status_code=400, detail="Aucune donnée à mettre à jour")
+    
+    result = await db.webtoons.update_one({"id": webtoon_id}, {"$set": update_dict})
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Webtoon non trouvé")
+    
+    webtoon = await db.webtoons.find_one({"id": webtoon_id})
+    return Webtoon(**webtoon)
+
+@api_router.delete("/admin/webtoons/{webtoon_id}")
+async def admin_delete_webtoon(webtoon_id: str, admin: User = Depends(require_admin)):
+    """Delete a webtoon and its episodes (admin only)"""
+    webtoon = await db.webtoons.find_one({"id": webtoon_id})
+    if not webtoon:
+        raise HTTPException(status_code=404, detail="Webtoon non trouvé")
+    
+    # Delete all episodes
+    await db.episodes.delete_many({"webtoon_id": webtoon_id})
+    # Delete webtoon
+    await db.webtoons.delete_one({"id": webtoon_id})
+    
+    return {"success": True, "message": "Webtoon et épisodes supprimés"}
+
+# ==================== ADMIN EPISODE MANAGEMENT ====================
+
+@api_router.post("/admin/episodes", response_model=Episode)
+async def admin_create_episode(
+    episode_data: EpisodeCreate,
+    admin: User = Depends(require_admin)
+):
+    """Create a new episode (admin only)"""
+    # Check webtoon exists
+    webtoon = await db.webtoons.find_one({"id": episode_data.webtoon_id})
+    if not webtoon:
+        raise HTTPException(status_code=404, detail="Webtoon non trouvé")
+    
+    episode = Episode(**episode_data.dict())
+    await db.episodes.insert_one(episode.dict())
+    
+    # Update webtoon total episodes
+    await db.webtoons.update_one(
+        {"id": episode_data.webtoon_id},
+        {"$inc": {"total_episodes": 1}}
+    )
+    
+    return episode
+
+@api_router.put("/admin/episodes/{episode_id}")
+async def admin_update_episode(
+    episode_id: str,
+    episode_data: EpisodeUpdate,
+    admin: User = Depends(require_admin)
+):
+    """Update an episode (admin only)"""
+    update_dict = {k: v for k, v in episode_data.dict().items() if v is not None}
+    
+    if not update_dict:
+        raise HTTPException(status_code=400, detail="Aucune donnée à mettre à jour")
+    
+    result = await db.episodes.update_one({"id": episode_id}, {"$set": update_dict})
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Episode non trouvé")
+    
+    episode = await db.episodes.find_one({"id": episode_id})
+    return Episode(**episode)
+
+@api_router.delete("/admin/episodes/{episode_id}")
+async def admin_delete_episode(episode_id: str, admin: User = Depends(require_admin)):
+    """Delete an episode (admin only)"""
+    episode = await db.episodes.find_one({"id": episode_id})
+    if not episode:
+        raise HTTPException(status_code=404, detail="Episode non trouvé")
+    
+    # Decrement webtoon total episodes
+    await db.webtoons.update_one(
+        {"id": episode["webtoon_id"]},
+        {"$inc": {"total_episodes": -1}}
+    )
+    
+    await db.episodes.delete_one({"id": episode_id})
+    
+    return {"success": True, "message": "Episode supprimé"}
+
+# ==================== ADMIN SUBSCRIPTIONS ====================
+
+@api_router.get("/admin/subscriptions")
+async def get_all_subscriptions(
+    skip: int = 0,
+    limit: int = 20,
+    status: Optional[str] = None,
+    admin: User = Depends(require_admin)
+):
+    """Get all subscriptions (admin only)"""
+    query = {}
+    if status:
+        query["status"] = status
+    
+    total = await db.subscriptions.count_documents(query)
+    subscriptions = await db.subscriptions.find(query).skip(skip).limit(limit).sort("start_date", -1).to_list(limit)
+    
+    result = []
+    for sub in subscriptions:
+        user = await db.users.find_one({"id": sub["user_id"]})
+        result.append({
+            **sub,
+            "user_email": user["email"] if user else "Unknown",
+            "user_name": user["username"] if user else "Unknown"
+        })
+    
+    return {"total": total, "subscriptions": result}
 
 # ==================== SEED DATA ====================
 
