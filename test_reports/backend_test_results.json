@@ -1,0 +1,253 @@
+{
+  "summary": {
+    "passed": 17,
+    "failed": 0,
+    "success_rate": 100.0
+  },
+  "detailed_results": [
+    {
+      "test": "Health Check",
+      "status": "\u2705 PASS",
+      "details": "Status Code: 200",
+      "response": {
+        "status": "healthy",
+        "timestamp": "2026-02-22T09:02:26.167523"
+      }
+    },
+    {
+      "test": "Database Seeding",
+      "status": "\u2705 PASS",
+      "details": "Status Code: 200",
+      "response": {
+        "success": true,
+        "message": "Base de donn\u00e9es initialis\u00e9e avec les donn\u00e9es de d\u00e9monstration"
+      }
+    },
+    {
+      "test": "User Registration",
+      "status": "\u2705 PASS",
+      "details": "Status Code: 200",
+      "response": {
+        "id": "ed1948fb-c419-4963-ac24-28a1b1a65593",
+        "email": "test.manga.reader@example.com",
+        "username": "MangaLover2024",
+        "subscription_type": null,
+        "subscription_end": null,
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiZWQxOTQ4ZmItYzQxOS00OTYzLWFjMjQtMjhhMWIxYTY1NTkzIiwiZW1haWwiOiJ0ZXN0Lm1hbmdhLnJlYWRlckBleGFtcGxlLmNvbSIsImV4cCI6MTc3NDM0Mjk0N30.vZQmXIS2rishR86kJI3MGcUTKv-sRmYbEMdhxx-zeUQ"
+      }
+    },
+    {
+      "test": "User Login",
+      "status": "\u2705 PASS",
+      "details": "Status Code: 200",
+      "response": {
+        "id": "ed1948fb-c419-4963-ac24-28a1b1a65593",
+        "email": "test.manga.reader@example.com",
+        "username": "MangaLover2024",
+        "subscription_type": null,
+        "subscription_end": null,
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiZWQxOTQ4ZmItYzQxOS00OTYzLWFjMjQtMjhhMWIxYTY1NTkzIiwiZW1haWwiOiJ0ZXN0Lm1hbmdhLnJlYWRlckBleGFtcGxlLmNvbSIsImV4cCI6MTc3NDM0Mjk0N30.vZQmXIS2rishR86kJI3MGcUTKv-sRmYbEMdhxx-zeUQ"
+      }
+    },
+    {
+      "test": "Get Current User",
+      "status": "\u2705 PASS",
+      "details": "Status Code: 200",
+      "response": {
+        "id": "ed1948fb-c419-4963-ac24-28a1b1a65593",
+        "email": "test.manga.reader@example.com",
+        "username": "MangaLover2024",
+        "subscription_type": null,
+        "subscription_end": null,
+        "token": null
+      }
+    },
+    {
+      "test": "Get All Webtoons",
+      "status": "\u2705 PASS",
+      "details": "Status Code: 200, Found: 8 webtoons",
+      "response": {
+        "count": 8,
+        "sample": [
+          {
+            "id": "63666a3b-0ed9-4eb0-ba3b-9d3d355e0910",
+            "title": "Le Secret des Anc\u00eatres",
+            "author": "Mamadou Sow",
+            "genre": "Horreur",
+            "description": "Dans un village s\u00e9n\u00e9galais, d'\u00e9tranges \u00e9v\u00e9nements r\u00e9veillent des l\u00e9gendes oubli\u00e9es.",
+            "cover_image": null,
+            "season": 1,
+            "status": "ongoing",
+            "diffusion_day": "dimanche",
+            "created_at": "2026-02-22T09:02:26.731000",
+            "total_episodes": 8,
+            "views": 7600
+          },
+          {
+            "id": "d45a5f80-6df8-4856-b2fb-6996cff69e51",
+            "title": "L'Oracle de Tombouctou",
+            "author": "Fatou Keita",
+            "genre": "Myst\u00e8re",
+            "description": "Aminata d\u00e9couvre d'anciens manuscrits qui r\u00e9v\u00e8lent des secrets mill\u00e9naires. Un thriller historique captivant.",
+            "cover_image": null,
+            "season": 1,
+            "status": "ongoing",
+            "diffusion_day": "vendredi",
+            "created_at": "2026-02-22T09:02:26.730000",
+            "total_episodes": 8,
+            "views": 14200
+          }
+        ]
+      }
+    },
+    {
+      "test": "Get Featured Webtoons",
+      "status": "\u2705 PASS",
+      "details": "Status Code: 200, Found: 5 featured webtoons",
+      "response": {
+        "count": 5,
+        "sample": [
+          {
+            "id": "ce43ddc0-b284-46b5-98e5-cf3268faa386",
+            "title": "Les Gardiens du Sahel",
+            "author": "Moussa Traor\u00e9",
+            "genre": "Fantastique",
+            "description": "Dans un Sahel mystique, des jeunes h\u00e9ros d\u00e9couvrent leurs pouvoirs ancestraux pour combattre les forces obscures.",
+            "cover_image": null,
+            "season": 2,
+            "status": "ongoing",
+            "diffusion_day": "mercredi",
+            "created_at": "2026-02-22T09:02:26.729000",
+            "total_episodes": 8,
+            "views": 18750
+          },
+          {
+            "id": "f9feb2f7-68c6-486e-90ed-994bee3a96af",
+            "title": "Le Royaume de Kush",
+            "author": "Amara Diallo",
+            "genre": "Action",
+            "description": "Une \u00e9pop\u00e9e africaine dans l'ancien royaume de Kush. Suivez Makeda dans sa qu\u00eate pour sauver son peuple.",
+            "cover_image": null,
+            "season": 1,
+            "status": "ongoing",
+            "diffusion_day": "lundi",
+            "created_at": "2026-02-22T09:02:26.728000",
+            "total_episodes": 8,
+            "views": 15420
+          }
+        ]
+      }
+    },
+    {
+      "test": "Filter Webtoons by Genre",
+      "status": "\u2705 PASS",
+      "details": "Status Code: 200, Found: 1 Action webtoons",
+      "response": {
+        "count": 1,
+        "genre": "Action"
+      }
+    },
+    {
+      "test": "Search Webtoons",
+      "status": "\u2705 PASS",
+      "details": "Status Code: 200, Found: 1 webtoons for 'Lagos'",
+      "response": {
+        "count": 1,
+        "search_term": "Lagos"
+      }
+    },
+    {
+      "test": "Get Single Webtoon",
+      "status": "\u2705 PASS",
+      "details": "Status Code: 200, ID: 63666a3b-0ed9-4eb0-ba3b-9d3d355e0910",
+      "response": {
+        "id": "63666a3b-0ed9-4eb0-ba3b-9d3d355e0910",
+        "title": "Le Secret des Anc\u00eatres"
+      }
+    },
+    {
+      "test": "Get Episodes for Webtoon",
+      "status": "\u2705 PASS",
+      "details": "Status Code: 200, Episodes: 8",
+      "response": {
+        "webtoon_id": "63666a3b-0ed9-4eb0-ba3b-9d3d355e0910",
+        "episode_count": 8
+      }
+    },
+    {
+      "test": "Get Recent Episodes",
+      "status": "\u2705 PASS",
+      "details": "Status Code: 200, Recent Episodes: 10",
+      "response": {
+        "count": 10
+      }
+    },
+    {
+      "test": "Get Single Free Episode",
+      "status": "\u2705 PASS",
+      "details": "Status Code: 200, Episode ID: 12a191eb-69d3-4e6d-b7e8-7c9ee4b277bc",
+      "response": {
+        "episode_id": "12a191eb-69d3-4e6d-b7e8-7c9ee4b277bc",
+        "accessible": true
+      }
+    },
+    {
+      "test": "Get Schedule",
+      "status": "\u2705 PASS",
+      "details": "Status Code: 200, Days: 7",
+      "response": {
+        "days": [
+          "lundi",
+          "mardi",
+          "mercredi",
+          "jeudi",
+          "vendredi",
+          "samedi",
+          "dimanche"
+        ]
+      }
+    },
+    {
+      "test": "Get Subscription Plans",
+      "status": "\u2705 PASS",
+      "details": "Status Code: 200, Plans: 4",
+      "response": {
+        "plans": [
+          "1_month",
+          "3_months",
+          "6_months",
+          "12_months"
+        ]
+      }
+    },
+    {
+      "test": "Subscribe to Plan",
+      "status": "\u2705 PASS",
+      "details": "Status Code: 200, Plan: 1_month",
+      "response": {
+        "success": true,
+        "message": "Abonnement 1 Mois activ\u00e9 avec succ\u00e8s!",
+        "subscription": {
+          "id": "2eb8d718-3130-4b73-96b5-55d2bf165835",
+          "user_id": "ed1948fb-c419-4963-ac24-28a1b1a65593",
+          "plan": "1_month",
+          "price": 3.0,
+          "start_date": "2026-02-22T09:02:34.615633",
+          "end_date": "2026-03-24T09:02:34.615607",
+          "status": "active"
+        }
+      }
+    },
+    {
+      "test": "Premium Episode Access",
+      "status": "\u2705 PASS",
+      "details": "Status Code: 200, With subscription",
+      "response": {
+        "episode_id": "12a191eb-69d3-4e6d-b7e8-7c9ee4b277bc",
+        "has_subscription": true
+      }
+    }
+  ],
+  "base_url": "https://ui-components-27.preview.emergentagent.com/api",
+  "timestamp": "2026-02-22 09:02:35"
+}
