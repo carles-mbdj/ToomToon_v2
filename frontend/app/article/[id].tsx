@@ -13,11 +13,11 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../src/constants/colors';
+import { Colors } from '../../src/constants/colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LoadingSpinner } from '../src/components/LoadingSpinner';
-import { articlesApi, commentsApi } from '../src/services/api';
-import { useAuthStore } from '../src/store/authStore';
+import { LoadingSpinner } from '../../src/components/LoadingSpinner';
+import { articlesApi, commentsApi } from '../../src/services/api';
+import { useAuthStore } from '../../src/store/authStore';
 
 export default function ArticleScreen() {
   const { id } = useLocalSearchParams();
