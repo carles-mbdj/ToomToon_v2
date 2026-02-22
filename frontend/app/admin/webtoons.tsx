@@ -35,10 +35,12 @@ export default function AdminWebtoons() {
     author: '',
     genre: 'Action',
     description: '',
+    cover_image: '',
     season: 1,
     status: 'ongoing',
     diffusion_day: 'lundi',
   });
+  const [uploadingCover, setUploadingCover] = useState(false);
 
   useEffect(() => {
     // Small delay to let auth state initialize
