@@ -169,6 +169,55 @@ class Notification(BaseModel):
     read: bool = False
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
+# ==================== NEW MODELS ====================
+
+class Comment(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    webtoon_id: Optional[str] = None
+    episode_id: Optional[str] = None
+    article_id: Optional[str] = None
+    content: str
+    likes: List[str] = []  # List of user IDs who liked
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+class CommentCreate(BaseModel):
+    webtoon_id: Optional[str] = None
+    episode_id: Optional[str] = None
+    article_id: Optional[str] = None
+    content: str
+
+class Article(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    title: str
+    subtitle: Optional[str] = None
+    content: str
+    cover_image: Optional[str] = None
+    category: str = "news"  # news, interview, review, behind_scenes
+    author: str = "ToomToon"
+    featured: bool = False
+    views: int = 0
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+class ArticleCreate(BaseModel):
+    title: str
+    subtitle: Optional[str] = None
+    content: str
+    cover_image: Optional[str] = None
+    category: str = "news"
+    author: str = "ToomToon"
+    featured: bool = False
+
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+class PasswordReset(BaseModel):
+    token: str
+    new_password: str
+
+# Store password reset tokens (in production, use Redis or database)
+password_reset_tokens = {}
+
 # ==================== HELPERS ====================
 
 def hash_password(password: str) -> str:
