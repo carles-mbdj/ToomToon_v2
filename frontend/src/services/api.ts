@@ -90,6 +90,32 @@ export const historyApi = {
   clear: () => api.delete('/history'),
 };
 
+// Comments API
+export const commentsApi = {
+  get: (params?: { webtoon_id?: string; episode_id?: string; article_id?: string }) =>
+    api.get('/comments', { params }),
+  create: (data: { webtoon_id?: string; episode_id?: string; article_id?: string; content: string }) =>
+    api.post('/comments', data),
+  like: (commentId: string) => api.post(`/comments/${commentId}/like`),
+  delete: (commentId: string) => api.delete(`/comments/${commentId}`),
+};
+
+// Articles API (Toom-Mag)
+export const articlesApi = {
+  getAll: (params?: { category?: string; featured?: boolean }) =>
+    api.get('/articles', { params }),
+  getById: (id: string) => api.get(`/articles/${id}`),
+};
+
+// Password Reset API
+export const passwordApi = {
+  forgotPassword: (email: string) => api.post('/auth/forgot-password', { email }),
+  verifyCode: (email: string, code: string) =>
+    api.post(`/auth/verify-reset-code?email=${email}&code=${code}`),
+  resetPassword: (email: string, code: string, new_password: string) =>
+    api.post(`/auth/reset-password?email=${email}&code=${code}&new_password=${new_password}`),
+};
+
 // Admin API
 export const adminApi = {
   login: (email: string, password: string) =>
