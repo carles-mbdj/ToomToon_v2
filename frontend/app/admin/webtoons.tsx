@@ -9,6 +9,7 @@ import {
   Alert,
   Modal,
   RefreshControl,
+  Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +19,7 @@ import { useAuthStore } from '../../src/store/authStore';
 import { LoadingSpinner } from '../../src/components/LoadingSpinner';
 import { webtoonsApi, adminApi, episodesApi } from '../../src/services/api';
 import { GENRES, DAYS } from '../../src/constants/genres';
+import * as ImagePicker from 'expo-image-picker';
 
 export default function AdminWebtoons() {
   const router = useRouter();
