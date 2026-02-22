@@ -709,6 +709,255 @@ async def clear_reading_history(current_user: User = Depends(get_current_user)):
     await db.reading_history.delete_many({"user_id": current_user.id})
     return {"success": True, "message": "Historique effacé"}
 
+# ==================== COMMENTS/REACTIONS ====================
+
+@api_router.get("/comments")
+async def get_comments(
+    webtoon_id: Optional[str] = None,
+    episode_id: Optional[str] = None,
+    article_id: Optional[str] = None
+):
+    """Get comments for a webtoon, episode, or article"""
+    query = {}
+    if webtoon_id:
+        query["webtoon_id"] = webtoon_id
+    if episode_id:
+        query["episode_id"] = episode_id
+    if article_id:
+        query["article_id"] = article_id
+    
+    comments = await db.comments.find(query).sort("created_at", -1).to_list(100)
+    
+    result = []
+    for c in comments:
+        user = await db.users.find_one({"id": c["user_id"]})
+        result.append({
+            "id": c.get("id"),
+            "user_id": c.get("user_id"),
+            "username": user.get("username") if user else "Utilisateur",
+            "content": c.get("content"),
+            "likes": len(c.get("likes", [])),
+            "liked_by_user": False,  # Will be updated by client
+            "created_at": c.get("created_at").isoformat() if c.get("created_at") else None
+        })
+    
+    return result
+
+@api_router.post("/comments")
+async def create_comment(
+    comment_data: CommentCreate,
+    current_user: User = Depends(get_current_user)
+):
+    """Create a new comment"""
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Connectez-vous pour commenter")
+    
+    comment = Comment(
+        user_id=current_user.id,
+        webtoon_id=comment_data.webtoon_id,
+        episode_id=comment_data.episode_id,
+        article_id=comment_data.article_id,
+        content=comment_data.content
+    )
+    
+    await db.comments.insert_one(comment.dict())
+    
+    return {
+        "id": comment.id,
+        "user_id": comment.user_id,
+        "username": current_user.username,
+        "content": comment.content,
+        "likes": 0,
+        "created_at": comment.created_at.isoformat()
+    }
+
+@api_router.post("/comments/{comment_id}/like")
+async def toggle_like_comment(
+    comment_id: str,
+    current_user: User = Depends(get_current_user)
+):
+    """Toggle like on a comment"""
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Connectez-vous pour aimer")
+    
+    comment = await db.comments.find_one({"id": comment_id})
+    if not comment:
+        raise HTTPException(status_code=404, detail="Commentaire non trouvé")
+    
+    likes = comment.get("likes", [])
+    
+    if current_user.id in likes:
+        likes.remove(current_user.id)
+        action = "unliked"
+    else:
+        likes.append(current_user.id)
+        action = "liked"
+    
+    await db.comments.update_one({"id": comment_id}, {"$set": {"likes": likes}})
+    
+    return {"success": True, "action": action, "likes": len(likes)}
+
+@api_router.delete("/comments/{comment_id}")
+async def delete_comment(
+    comment_id: str,
+    current_user: User = Depends(get_current_user)
+):
+    """Delete a comment (only owner or admin)"""
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Non authentifié")
+    
+    comment = await db.comments.find_one({"id": comment_id})
+    if not comment:
+        raise HTTPException(status_code=404, detail="Commentaire non trouvé")
+    
+    if comment["user_id"] != current_user.id and not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="Non autorisé")
+    
+    await db.comments.delete_one({"id": comment_id})
+    return {"success": True}
+
+# ==================== TOOM-MAG (ARTICLES) ====================
+
+@api_router.get("/articles")
+async def get_articles(
+    category: Optional[str] = None,
+    featured: Optional[bool] = None
+):
+    """Get all articles"""
+    query = {}
+    if category:
+        query["category"] = category
+    if featured is not None:
+        query["featured"] = featured
+    
+    articles = await db.articles.find(query).sort("created_at", -1).to_list(50)
+    
+    return [{
+        "id": a.get("id"),
+        "title": a.get("title"),
+        "subtitle": a.get("subtitle"),
+        "content": a.get("content"),
+        "cover_image": a.get("cover_image"),
+        "category": a.get("category"),
+        "author": a.get("author"),
+        "featured": a.get("featured", False),
+        "views": a.get("views", 0),
+        "created_at": a.get("created_at").isoformat() if a.get("created_at") else None
+    } for a in articles]
+
+@api_router.get("/articles/{article_id}")
+async def get_article(article_id: str):
+    """Get a single article"""
+    article = await db.articles.find_one({"id": article_id})
+    if not article:
+        raise HTTPException(status_code=404, detail="Article non trouvé")
+    
+    # Increment views
+    await db.articles.update_one({"id": article_id}, {"$inc": {"views": 1}})
+    
+    return {
+        "id": article.get("id"),
+        "title": article.get("title"),
+        "subtitle": article.get("subtitle"),
+        "content": article.get("content"),
+        "cover_image": article.get("cover_image"),
+        "category": article.get("category"),
+        "author": article.get("author"),
+        "featured": article.get("featured", False),
+        "views": article.get("views", 0) + 1,
+        "created_at": article.get("created_at").isoformat() if article.get("created_at") else None
+    }
+
+@api_router.post("/admin/articles")
+async def create_article(
+    article_data: ArticleCreate,
+    admin: User = Depends(require_admin)
+):
+    """Create a new article (admin only)"""
+    article = Article(**article_data.dict())
+    await db.articles.insert_one(article.dict())
+    return article
+
+@api_router.put("/admin/articles/{article_id}")
+async def update_article(
+    article_id: str,
+    article_data: ArticleCreate,
+    admin: User = Depends(require_admin)
+):
+    """Update an article (admin only)"""
+    result = await db.articles.update_one(
+        {"id": article_id},
+        {"$set": article_data.dict()}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Article non trouvé")
+    
+    article = await db.articles.find_one({"id": article_id})
+    return article
+
+@api_router.delete("/admin/articles/{article_id}")
+async def delete_article(
+    article_id: str,
+    admin: User = Depends(require_admin)
+):
+    """Delete an article (admin only)"""
+    result = await db.articles.delete_one({"id": article_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Article non trouvé")
+    return {"success": True}
+
+# ==================== IMAGE UPLOAD ====================
+
+@api_router.put("/admin/webtoons/{webtoon_id}/cover")
+async def update_webtoon_cover(
+    webtoon_id: str,
+    cover_image: str,
+    admin: User = Depends(require_admin)
+):
+    """Update webtoon cover image (base64)"""
+    result = await db.webtoons.update_one(
+        {"id": webtoon_id},
+        {"$set": {"cover_image": cover_image}}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Webtoon non trouvé")
+    return {"success": True}
+
+@api_router.put("/admin/episodes/{episode_id}/pages")
+async def update_episode_pages(
+    episode_id: str,
+    pages: List[str],
+    admin: User = Depends(require_admin)
+):
+    """Update episode pages (list of base64 images)"""
+    result = await db.episodes.update_one(
+        {"id": episode_id},
+        {"$set": {"pages": pages}}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Episode non trouvé")
+    return {"success": True, "page_count": len(pages)}
+
+@api_router.post("/admin/episodes/{episode_id}/pages/add")
+async def add_episode_page(
+    episode_id: str,
+    page_image: str,
+    admin: User = Depends(require_admin)
+):
+    """Add a single page to episode"""
+    episode = await db.episodes.find_one({"id": episode_id})
+    if not episode:
+        raise HTTPException(status_code=404, detail="Episode non trouvé")
+    
+    pages = episode.get("pages", [])
+    pages.append(page_image)
+    
+    await db.episodes.update_one(
+        {"id": episode_id},
+        {"$set": {"pages": pages}}
+    )
+    return {"success": True, "page_count": len(pages)}
+
 # ==================== CALENDAR/SCHEDULE ====================
 
 @api_router.get("/schedule")
