@@ -103,7 +103,7 @@
 #====================================================================================================
 
 
-user_problem_statement: "Développer ToomToon - Application mobile de lecture de webtoons africains avec authentification, abonnements, lecture d'épisodes, calendrier de diffusion et gestion des genres"
+user_problem_statement: "Développer ToomToon - Application mobile de lecture de webtoons africains avec authentification, abonnements, lecture d'épisodes, calendrier de diffusion et gestion des genres. Nouvelles fonctionnalités: Upload d'images, commentaires, Toom-Mag, mot de passe oublié"
 
 backend:
   - task: "API Health Check"
@@ -147,6 +147,54 @@ backend:
       - working: true
         agent: "testing"
         comment: "All webtoon endpoints tested successfully - GET /webtoons (8 found), GET /webtoons/featured (5 found), filtering by genre (Action: 1 found), search functionality (Lagos: 1 found), individual webtoon retrieval, and proper 404 handling for non-existent webtoons."
+
+  - task: "Image Upload API (Webtoon cover, Episode pages)"
+    implemented: true
+    working: "NA"
+    file: "backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Implemented endpoints PUT /admin/webtoons/{id}/cover, PUT /admin/episodes/{id}/pages and POST /admin/episodes/{id}/pages/add. Uses body JSON with base64 images."
+
+  - task: "Comments API"
+    implemented: true
+    working: "NA"
+    file: "backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Implemented GET /comments, POST /comments, POST /comments/{id}/like, DELETE /comments/{id}. Supports webtoon, episode and article comments."
+
+  - task: "Password Reset API"
+    implemented: true
+    working: "NA"
+    file: "backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Implemented POST /auth/forgot-password, POST /auth/verify-reset-code, POST /auth/reset-password. Uses 6-digit code with 15min expiration. Demo mode returns code directly."
+
+  - task: "Articles API (Toom-Mag)"
+    implemented: true
+    working: "NA"
+    file: "backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Implemented GET /articles, GET /articles/{id}, POST /admin/articles, PUT /admin/articles/{id}, DELETE /admin/articles/{id}. Demo articles seeded in database."
 
   - task: "Episodes API"
     implemented: true
