@@ -106,7 +106,7 @@ export default function HomeScreen() {
 
         {/* Recent Episodes */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>\u00c9pisodes R\u00e9cents</Text>
+          <Text style={styles.sectionTitle}>Épisodes Récents</Text>
           <FlatList
             horizontal
             data={recentEpisodes.slice(0, 5)}
@@ -123,7 +123,7 @@ export default function HomeScreen() {
                   {item.webtoon_title}
                 </Text>
                 <Text style={styles.recentEpisodeNumber}>
-                  \u00c9p. {item.number}
+                  Ép. {item.number}
                 </Text>
               </TouchableOpacity>
             )}
@@ -134,7 +134,7 @@ export default function HomeScreen() {
 
         {/* All Webtoons */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>S\u00e9ries en cours</Text>
+          <Text style={styles.sectionTitle}>Séries en cours</Text>
           <FlatList
             horizontal
             data={allWebtoons.filter((w: any) => w.status === 'ongoing')}
