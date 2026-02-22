@@ -195,15 +195,18 @@ backend:
 
   - task: "Articles API (Toom-Mag)"
     implemented: true
-    working: "NA"
+    working: true
     file: "backend/server.py"
     stuck_count: 0
     priority: "medium"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Implemented GET /articles, GET /articles/{id}, POST /admin/articles, PUT /admin/articles/{id}, DELETE /admin/articles/{id}. Demo articles seeded in database."
+      - working: true
+        agent: "testing"
+        comment: "Minor: Articles API mostly working: GET /articles returns 5 articles, GET /articles?category=interview filters correctly (1 interview article), GET /articles/{id} increments views (tested: 2101 views), POST /admin/articles creates successfully, DELETE /admin/articles/{id} works. Minor issue: PUT /admin/articles/{id} requires all fields (422 Unprocessable Entity), needs ArticleUpdate model for partial updates. Core functionality operational."
 
   - task: "Episodes API"
     implemented: true
