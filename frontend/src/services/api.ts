@@ -33,6 +33,22 @@ export const authApi = {
   getMe: () => api.get('/auth/me'),
 };
 
+// User Settings API
+export const userApi = {
+  updateProfile: (data: { username?: string; email?: string; notifications_enabled?: boolean; language?: string }) =>
+    api.put('/user/profile', data),
+  changePassword: (current_password: string, new_password: string) =>
+    api.put('/user/password', { current_password, new_password }),
+  deleteAccount: () => api.delete('/user/account'),
+};
+
+// Notifications API
+export const notificationsApi = {
+  getAll: () => api.get('/notifications'),
+  markRead: (id: string) => api.put(`/notifications/${id}/read`),
+  markAllRead: () => api.put('/notifications/read-all'),
+};
+
 // Webtoons API
 export const webtoonsApi = {
   getAll: (params?: { genre?: string; status?: string; search?: string }) =>
@@ -71,6 +87,35 @@ export const historyApi = {
   save: (webtoonId: string, episodeId: string, page: number) =>
     api.post(`/history?webtoon_id=${webtoonId}&episode_id=${episodeId}&page=${page}`),
   get: () => api.get('/history'),
+  clear: () => api.delete('/history'),
+};
+
+// Admin API
+export const adminApi = {
+  login: (email: string, password: string) =>
+    api.post('/admin/login', { email, password }),
+  getStats: () => api.get('/admin/stats'),
+  
+  // Users
+  getUsers: (params?: { skip?: number; limit?: number; search?: string }) =>
+    api.get('/admin/users', { params }),
+  deleteUser: (id: string) => api.delete(`/admin/users/${id}`),
+  updateUserSubscription: (userId: string, plan: string) =>
+    api.put(`/admin/users/${userId}/subscription`, null, { params: { plan } }),
+  
+  // Webtoons
+  createWebtoon: (data: any) => api.post('/admin/webtoons', data),
+  updateWebtoon: (id: string, data: any) => api.put(`/admin/webtoons/${id}`, data),
+  deleteWebtoon: (id: string) => api.delete(`/admin/webtoons/${id}`),
+  
+  // Episodes
+  createEpisode: (data: any) => api.post('/admin/episodes', data),
+  updateEpisode: (id: string, data: any) => api.put(`/admin/episodes/${id}`, data),
+  deleteEpisode: (id: string) => api.delete(`/admin/episodes/${id}`),
+  
+  // Subscriptions
+  getSubscriptions: (params?: { skip?: number; limit?: number; status?: string }) =>
+    api.get('/admin/subscriptions', { params }),
 };
 
 // Seed API
