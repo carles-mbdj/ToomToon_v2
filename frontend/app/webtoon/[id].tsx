@@ -52,7 +52,7 @@ export default function WebtoonDetailScreen() {
       if (!isAuthenticated) {
         Alert.alert(
           'Connexion requise',
-          'Connectez-vous pour acc\u00e9der \u00e0 cet \u00e9pisode',
+          'Connectez-vous pour accéder à cet épisode',
           [
             { text: 'Annuler', style: 'cancel' },
             { text: 'Se connecter', onPress: () => router.push('/auth') },
@@ -63,7 +63,7 @@ export default function WebtoonDetailScreen() {
       if (!user?.subscription_type) {
         Alert.alert(
           'Abonnement requis',
-          'Abonnez-vous pour acc\u00e9der \u00e0 tous les \u00e9pisodes',
+          'Abonnez-vous pour accéder à tous les épisodes',
           [
             { text: 'Annuler', style: 'cancel' },
             { text: "S'abonner", onPress: () => router.push('/(tabs)/subscription') },
@@ -85,7 +85,7 @@ export default function WebtoonDetailScreen() {
         <Header showBack showLogo={false} title="Erreur" />
         <View style={styles.errorState}>
           <Ionicons name="alert-circle" size={60} color={Colors.error} />
-          <Text style={styles.errorText}>Webtoon non trouv\u00e9</Text>
+          <Text style={styles.errorText}>Webtoon non trouvé</Text>
         </View>
       </View>
     );
@@ -116,7 +116,7 @@ export default function WebtoonDetailScreen() {
               </View>
               <View style={styles.stat}>
                 <Ionicons name="layers" size={16} color={Colors.textMuted} />
-                <Text style={styles.statText}>{webtoon.total_episodes} \u00e9pisodes</Text>
+                <Text style={styles.statText}>{webtoon.total_episodes} épisodes</Text>
               </View>
             </View>
           </View>
@@ -131,7 +131,7 @@ export default function WebtoonDetailScreen() {
         {/* Episodes List */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>\u00c9pisodes</Text>
+            <Text style={styles.sectionTitle}>Épisodes</Text>
             <View style={styles.freeInfo}>
               <Ionicons name="gift" size={14} color={Colors.success} />
               <Text style={styles.freeInfoText}>4 premiers gratuits</Text>

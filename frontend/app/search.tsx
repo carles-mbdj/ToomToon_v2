@@ -80,14 +80,14 @@ export default function SearchScreen() {
         ) : hasSearched ? (
           <>
             <Text style={styles.resultsTitle}>
-              {results.length} r\u00e9sultat(s) pour "{query}"
+              {results.length} résultat(s) pour "{query}"
             </Text>
             {results.length === 0 ? (
               <View style={styles.emptyState}>
                 <Ionicons name="search" size={60} color={Colors.textMuted} />
-                <Text style={styles.emptyText}>Aucun webtoon trouv\u00e9</Text>
+                <Text style={styles.emptyText}>Aucun webtoon trouvé</Text>
                 <Text style={styles.emptyHint}>
-                  Essayez avec d'autres mots-cl\u00e9s
+                  Essayez avec d'autres mots-clés
                 </Text>
               </View>
             ) : (
@@ -124,7 +124,7 @@ export default function SearchScreen() {
           <View style={styles.initialState}>
             <Ionicons name="search" size={80} color={Colors.surfaceLight} />
             <Text style={styles.initialText}>
-              Recherchez vos webtoons pr\u00e9f\u00e9r\u00e9s
+              Recherchez vos webtoons préférés
             </Text>
             <Text style={styles.initialHint}>
               Tapez un titre ou un nom d'auteur

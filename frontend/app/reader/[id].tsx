@@ -36,7 +36,7 @@ export default function ReaderScreen() {
       const response = await episodesApi.getById(id as string);
       setEpisode(response.data);
     } catch (error: any) {
-      const message = error.response?.data?.detail || 'Impossible de charger l\'\u00e9pisode';
+      const message = error.response?.data?.detail || 'Impossible de charger l\'épisode';
       Alert.alert('Erreur', message, [
         { text: 'Retour', onPress: () => router.back() }
       ]);
@@ -46,7 +46,7 @@ export default function ReaderScreen() {
   };
 
   if (loading) {
-    return <LoadingSpinner fullScreen text="Chargement de l'\u00e9pisode..." />;
+    return <LoadingSpinner fullScreen text="Chargement de l'épisode..." />;
   }
 
   if (!episode) {
@@ -54,7 +54,7 @@ export default function ReaderScreen() {
       <View style={styles.container}>
         <View style={styles.errorState}>
           <Ionicons name="alert-circle" size={60} color={Colors.error} />
-          <Text style={styles.errorText}>\u00c9pisode non disponible</Text>
+          <Text style={styles.errorText}>Épisode non disponible</Text>
           <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
             <Text style={styles.backButtonText}>Retour</Text>
           </TouchableOpacity>
@@ -66,7 +66,7 @@ export default function ReaderScreen() {
   // Generate demo pages for the reader
   const demoPages = Array.from({ length: 10 }, (_, i) => ({
     id: i,
-    content: `Page ${i + 1} de l'\u00e9pisode ${episode.number}`,
+    content: `Page ${i + 1} de l'épisode ${episode.number}`,
   }));
 
   const totalPages = demoPages.length;
@@ -114,7 +114,7 @@ export default function ReaderScreen() {
               <View style={styles.demoNotice}>
                 <Ionicons name="information-circle" size={20} color={Colors.textMuted} />
                 <Text style={styles.demoText}>
-                  Contenu de d\u00e9monstration - Les vraies pages seront affich\u00e9es ici
+                  Contenu de démonstration - Les vraies pages seront affichées ici
                 </Text>
               </View>
             </View>
@@ -131,7 +131,7 @@ export default function ReaderScreen() {
             disabled={currentPage === 0}
           >
             <Ionicons name="chevron-back" size={24} color={Colors.white} />
-            <Text style={styles.navButtonText}>Pr\u00e9c.</Text>
+            <Text style={styles.navButtonText}>Préc.</Text>
           </TouchableOpacity>
 
           <View style={styles.progressContainer}>

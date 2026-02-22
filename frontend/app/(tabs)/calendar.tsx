@@ -101,7 +101,7 @@ export default function CalendarScreen() {
         <View style={styles.header}>
           <Text style={styles.title}>Grille de Diffusion</Text>
           <Text style={styles.subtitle}>
-            {currentDayWebtoons.length} s\u00e9rie(s) ce jour
+            {currentDayWebtoons.length} série(s) ce jour
           </Text>
         </View>
 
@@ -128,7 +128,7 @@ export default function CalendarScreen() {
                     <Text style={styles.genreText}>{webtoon.genre}</Text>
                   </View>
                   <Text style={styles.episodeCount}>
-                    {webtoon.total_episodes} \u00e9pisodes
+                    {webtoon.total_episodes} épisodes
                   </Text>
                 </View>
               </View>

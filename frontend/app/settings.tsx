@@ -20,12 +20,12 @@ export default function SettingsScreen() {
 
   const handleLogout = () => {
     Alert.alert(
-      'D\u00e9connexion',
-      '\u00cates-vous s\u00fbr de vouloir vous d\u00e9connecter?',
+      'Déconnexion',
+      '\u00cates-vous sûr de vouloir vous déconnecter?',
       [
         { text: 'Annuler', style: 'cancel' },
         {
-          text: 'D\u00e9connexion',
+          text: 'Déconnexion',
           style: 'destructive',
           onPress: async () => {
             await logout();
@@ -82,7 +82,7 @@ export default function SettingsScreen() {
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={24} color={Colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>R\u00e9glages</Text>
+        <Text style={styles.headerTitle}>Réglages</Text>
         <View style={styles.placeholder} />
       </View>
 
@@ -115,7 +115,7 @@ export default function SettingsScreen() {
             <View style={styles.loginPromptInfo}>
               <Text style={styles.loginPromptTitle}>Connexion</Text>
               <Text style={styles.loginPromptSubtitle}>
-                Connectez-vous pour acc\u00e9der \u00e0 toutes les fonctionnalit\u00e9s
+                Connectez-vous pour accéder à toutes les fonctionnalités
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={24} color={Colors.textMuted} />
@@ -128,7 +128,7 @@ export default function SettingsScreen() {
           <SettingItem
             icon="person-outline"
             title="Profil"
-            subtitle="G\u00e9rer vos informations"
+            subtitle="Gérer vos informations"
             onPress={() => {}}
           />
           <SettingItem
@@ -140,7 +140,7 @@ export default function SettingsScreen() {
           <SettingItem
             icon="time-outline"
             title="Historique de lecture"
-            subtitle="Voir vos lectures r\u00e9centes"
+            subtitle="Voir vos lectures récentes"
             onPress={() => {}}
           />
         </View>
@@ -150,13 +150,13 @@ export default function SettingsScreen() {
           <SettingItem
             icon="notifications-outline"
             title="Notifications"
-            subtitle="G\u00e9rer les alertes"
+            subtitle="Gérer les alertes"
             onPress={() => {}}
           />
           <SettingItem
             icon="moon-outline"
             title="Apparence"
-            subtitle="Th\u00e8me sombre"
+            subtitle="Thème sombre"
             showArrow={false}
           />
           <SettingItem
@@ -167,8 +167,8 @@ export default function SettingsScreen() {
           />
           <SettingItem
             icon="download-outline"
-            title="T\u00e9l\u00e9chargements"
-            subtitle="G\u00e9rer les contenus hors-ligne"
+            title="Téléchargements"
+            subtitle="Gérer les contenus hors-ligne"
             onPress={() => {}}
           />
         </View>
@@ -192,7 +192,7 @@ export default function SettingsScreen() {
           />
           <SettingItem
             icon="shield-outline"
-            title="Politique de confidentialit\u00e9"
+            title="Politique de confidentialité"
             onPress={() => {}}
           />
         </View>
@@ -201,7 +201,7 @@ export default function SettingsScreen() {
           <View style={styles.settingsGroup}>
             <SettingItem
               icon="log-out-outline"
-              title="D\u00e9connexion"
+              title="Déconnexion"
               onPress={handleLogout}
               danger
               showArrow={false}
@@ -212,7 +212,7 @@ export default function SettingsScreen() {
         {/* App Version */}
         <View style={styles.versionContainer}>
           <Text style={styles.versionText}>ToomToon v1.0.0</Text>
-          <Text style={styles.copyrightText}>\u00a9 2025 ToomToon - Tous droits r\u00e9serv\u00e9s</Text>
+          <Text style={styles.copyrightText}>© 2025 ToomToon - Tous droits réservés</Text>
         </View>
 
         <View style={{ height: insets.bottom + 20 }} />

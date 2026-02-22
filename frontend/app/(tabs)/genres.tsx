@@ -129,7 +129,7 @@ export default function GenresScreen() {
             {selectedGenre || 'Tous les genres'}
           </Text>
           <Text style={styles.subtitle}>
-            {webtoons.length} s\u00e9rie(s) trouv\u00e9e(s)
+            {webtoons.length} série(s) trouvée(s)
           </Text>
         </View>
 
@@ -149,7 +149,7 @@ export default function GenresScreen() {
         {webtoons.length === 0 && (
           <View style={styles.emptyState}>
             <Ionicons name="library-outline" size={60} color={Colors.textMuted} />
-            <Text style={styles.emptyText}>Aucune s\u00e9rie dans ce genre</Text>
+            <Text style={styles.emptyText}>Aucune série dans ce genre</Text>
           </View>
         )}
 

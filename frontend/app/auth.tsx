@@ -77,8 +77,8 @@ export default function AuthScreen() {
         </Text>
         <Text style={styles.subtitle}>
           {isLogin
-            ? 'Connectez-vous pour acc\u00e9der \u00e0 tous les \u00e9pisodes'
-            : 'Cr\u00e9ez votre compte pour commencer'}
+            ? 'Connectez-vous pour accéder à tous les épisodes'
+            : 'Créez votre compte pour commencer'}
         </Text>
 
         {/* Error Message */}
@@ -158,7 +158,7 @@ export default function AuthScreen() {
         {/* Toggle Auth Mode */}
         <View style={styles.toggleContainer}>
           <Text style={styles.toggleText}>
-            {isLogin ? 'Pas encore de compte?' : 'D\u00e9j\u00e0 un compte?'}
+            {isLogin ? 'Pas encore de compte?' : 'Déjà un compte?'}
           </Text>
           <TouchableOpacity onPress={() => {
             setIsLogin(!isLogin);

@@ -59,14 +59,14 @@ export default function SubscriptionScreen() {
     }
 
     if (!selectedPlan) {
-      Alert.alert('S\u00e9lectionnez un plan', 'Veuillez choisir un plan d\'abonnement');
+      Alert.alert('Sélectionnez un plan', 'Veuillez choisir un plan d\'abonnement');
       return;
     }
 
     setSubscribing(true);
     try {
       const response = await subscriptionApi.subscribe(selectedPlan);
-      Alert.alert('Succ\u00e8s!', response.data.message);
+      Alert.alert('Succès!', response.data.message);
       await checkAuth();
     } catch (error: any) {
       const message = error.response?.data?.detail || 'Erreur lors de l\'abonnement';
@@ -93,7 +93,7 @@ export default function SubscriptionScreen() {
           </View>
           <Text style={styles.title}>ToomToon Premium</Text>
           <Text style={styles.subtitle}>
-            De nouveaux \u00e9pisodes tous les 3 jours en Illimit\u00e9
+            De nouveaux épisodes tous les 3 jours en Illimité
           </Text>
         </View>
 
@@ -117,19 +117,19 @@ export default function SubscriptionScreen() {
         <View style={styles.benefits}>
           <View style={styles.benefit}>
             <Ionicons name="infinite" size={24} color={Colors.primary} />
-            <Text style={styles.benefitText}>Acc\u00e8s illimit\u00e9 \u00e0 tous les \u00e9pisodes</Text>
+            <Text style={styles.benefitText}>Accès illimité à tous les épisodes</Text>
           </View>
           <View style={styles.benefit}>
             <Ionicons name="flash" size={24} color={Colors.primary} />
-            <Text style={styles.benefitText}>Nouveaux \u00e9pisodes en avant-premi\u00e8re</Text>
+            <Text style={styles.benefitText}>Nouveaux épisodes en avant-première</Text>
           </View>
           <View style={styles.benefit}>
             <Ionicons name="download" size={24} color={Colors.primary} />
-            <Text style={styles.benefitText}>T\u00e9l\u00e9chargement hors-ligne</Text>
+            <Text style={styles.benefitText}>Téléchargement hors-ligne</Text>
           </View>
           <View style={styles.benefit}>
             <Ionicons name="close-circle" size={24} color={Colors.primary} />
-            <Text style={styles.benefitText}>Sans publicit\u00e9s</Text>
+            <Text style={styles.benefitText}>Sans publicités</Text>
           </View>
         </View>
 
@@ -159,11 +159,11 @@ export default function SubscriptionScreen() {
                 />
                 <Text style={styles.planLabel}>{plan.label}</Text>
               </View>
-              <Text style={styles.planPrice}>{plan.price}\u20ac</Text>
+              <Text style={styles.planPrice}>{plan.price}€</Text>
               <Text style={styles.planPriceDetail}>
                 {key === '1_month'
                   ? 'par mois'
-                  : `${(plan.price / (plan.days / 30)).toFixed(1)}\u20ac/mois`}
+                  : `${(plan.price / (plan.days / 30)).toFixed(1)}€/mois`}
               </Text>
               {selectedPlan === key && (
                 <View style={styles.checkIcon}>
@@ -195,7 +195,7 @@ export default function SubscriptionScreen() {
 
         {/* Payment Methods */}
         <View style={styles.paymentMethods}>
-          <Text style={styles.paymentTitle}>Moyens de paiement accept\u00e9s</Text>
+          <Text style={styles.paymentTitle}>Moyens de paiement acceptés</Text>
           <View style={styles.paymentIcons}>
             <View style={styles.paymentIcon}>
               <Ionicons name="card" size={20} color={Colors.textSecondary} />
@@ -213,7 +213,7 @@ export default function SubscriptionScreen() {
         </View>
 
         <Text style={styles.disclaimer}>
-          * Syst\u00e8me de paiement simul\u00e9 pour le MVP
+          * Système de paiement simulé pour le MVP
         </Text>
 
         <View style={{ height: 40 }} />
