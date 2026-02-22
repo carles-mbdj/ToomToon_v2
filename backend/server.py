@@ -673,6 +673,19 @@ async def get_admin_stats(admin: User = Depends(require_admin)):
     for w in webtoons:
         total_views += w.get("views", 0)
     
+    # Format recent subscriptions (remove _id)
+    formatted_subs = []
+    for s in recent_subscriptions:
+        formatted_subs.append({
+            "id": s.get("id"),
+            "user_id": s.get("user_id"),
+            "plan": s.get("plan"),
+            "price": s.get("price"),
+            "start_date": s.get("start_date"),
+            "end_date": s.get("end_date"),
+            "status": s.get("status")
+        })
+    
     return {
         "total_users": total_users,
         "total_webtoons": total_webtoons,
@@ -681,7 +694,7 @@ async def get_admin_stats(admin: User = Depends(require_admin)):
         "total_revenue": total_revenue,
         "total_views": total_views,
         "recent_users": [{"id": u["id"], "username": u["username"], "email": u["email"], "created_at": u.get("created_at")} for u in recent_users],
-        "recent_subscriptions": recent_subscriptions
+        "recent_subscriptions": formatted_subs
     }
 
 @api_router.get("/admin/users")
