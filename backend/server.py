@@ -320,6 +320,74 @@ async def get_me(current_user: User = Depends(get_current_user)):
         language=current_user.language
     )
 
+# ==================== PASSWORD RESET ROUTES ====================
+
+@api_router.post("/auth/forgot-password")
+async def forgot_password(request: PasswordResetRequest):
+    """Request password reset - generates a reset token"""
+    user = await db.users.find_one({"email": request.email})
+    if not user:
+        # Don't reveal if email exists
+        return {"success": True, "message": "Si l'email existe, un code de réinitialisation a été envoyé"}
+    
+    # Generate reset token (6 digit code for simplicity)
+    import random
+    reset_code = ''.join([str(random.randint(0, 9)) for _ in range(6)])
+    
+    # Store token with expiration (15 minutes)
+    password_reset_tokens[request.email] = {
+        "code": reset_code,
+        "expires": datetime.utcnow() + timedelta(minutes=15)
+    }
+    
+    # In production, send email here
+    # For demo, we'll return the code (remove in production!)
+    return {
+        "success": True, 
+        "message": "Code de réinitialisation envoyé",
+        "demo_code": reset_code  # Remove in production!
+    }
+
+@api_router.post("/auth/verify-reset-code")
+async def verify_reset_code(email: str, code: str):
+    """Verify the reset code"""
+    if email not in password_reset_tokens:
+        raise HTTPException(status_code=400, detail="Code invalide ou expiré")
+    
+    token_data = password_reset_tokens[email]
+    if datetime.utcnow() > token_data["expires"]:
+        del password_reset_tokens[email]
+        raise HTTPException(status_code=400, detail="Code expiré")
+    
+    if token_data["code"] != code:
+        raise HTTPException(status_code=400, detail="Code invalide")
+    
+    return {"success": True, "message": "Code vérifié"}
+
+@api_router.post("/auth/reset-password")
+async def reset_password(email: str, code: str, new_password: str):
+    """Reset password with verified code"""
+    if email not in password_reset_tokens:
+        raise HTTPException(status_code=400, detail="Code invalide ou expiré")
+    
+    token_data = password_reset_tokens[email]
+    if datetime.utcnow() > token_data["expires"] or token_data["code"] != code:
+        raise HTTPException(status_code=400, detail="Code invalide ou expiré")
+    
+    # Update password
+    result = await db.users.update_one(
+        {"email": email},
+        {"$set": {"password_hash": hash_password(new_password)}}
+    )
+    
+    if result.modified_count == 0:
+        raise HTTPException(status_code=400, detail="Utilisateur non trouvé")
+    
+    # Remove used token
+    del password_reset_tokens[email]
+    
+    return {"success": True, "message": "Mot de passe réinitialisé avec succès"}
+
 # ==================== USER SETTINGS ROUTES ====================
 
 @api_router.put("/user/profile", response_model=UserResponse)
