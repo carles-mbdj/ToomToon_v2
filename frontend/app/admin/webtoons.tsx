@@ -78,6 +78,7 @@ export default function AdminWebtoons() {
       author: '',
       genre: 'Action',
       description: '',
+      cover_image: '',
       season: 1,
       status: 'ongoing',
       diffusion_day: 'lundi',
@@ -92,11 +93,39 @@ export default function AdminWebtoons() {
       author: webtoon.author,
       genre: webtoon.genre,
       description: webtoon.description,
+      cover_image: webtoon.cover_image || '',
       season: webtoon.season,
       status: webtoon.status,
       diffusion_day: webtoon.diffusion_day || 'lundi',
     });
     setShowModal(true);
+  };
+
+  const pickImage = async () => {
+    try {
+      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permissionResult.granted) {
+        Alert.alert('Permission refusée', 'Autorisez l\'accès à la galerie pour choisir une image');
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [3, 4],
+        quality: 0.7,
+        base64: true,
+      });
+
+      if (!result.canceled && result.assets[0].base64) {
+        const mimeType = result.assets[0].mimeType || 'image/jpeg';
+        const base64Image = `data:${mimeType};base64,${result.assets[0].base64}`;
+        setFormData({ ...formData, cover_image: base64Image });
+      }
+    } catch (error) {
+      console.log('Error picking image:', error);
+      Alert.alert('Erreur', 'Impossible de sélectionner l\'image');
+    }
   };
 
   const handleSave = async () => {
