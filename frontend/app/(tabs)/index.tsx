@@ -161,7 +161,7 @@ export default function HomeScreen() {
             <View style={styles.magazineInfo}>
               <Text style={styles.magazineTitle}>Toom-Mag</Text>
               <Text style={styles.magazineDesc}>
-                D\u00e9couvrez les actualit\u00e9s et interviews des auteurs africains
+                Découvrez les actualités et interviews des auteurs africains
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={24} color={Colors.textMuted} />
