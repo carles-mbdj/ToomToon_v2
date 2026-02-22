@@ -39,11 +39,15 @@ export default function AdminWebtoons() {
   });
 
   useEffect(() => {
-    if (!isAdmin) {
-      router.replace('/admin');
-      return;
-    }
-    fetchWebtoons();
+    // Small delay to let auth state initialize
+    const timer = setTimeout(() => {
+      if (!isAdmin) {
+        router.replace('/admin');
+        return;
+      }
+      fetchWebtoons();
+    }, 100);
+    return () => clearTimeout(timer);
   }, [isAdmin]);
 
   const fetchWebtoons = async () => {
