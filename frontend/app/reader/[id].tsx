@@ -1,12 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
+  FlatList,
   TouchableOpacity,
   Dimensions,
   Alert,
+  Image,
+  StatusBar,
+  Animated,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,6 +24,8 @@ export default function ReaderScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const flatListRef = useRef<FlatList>(null);
+  const controlsOpacity = useRef(new Animated.Value(1)).current;
   
   const [episode, setEpisode] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -29,7 +34,17 @@ export default function ReaderScreen() {
 
   useEffect(() => {
     fetchEpisode();
+    StatusBar.setHidden(true);
+    return () => StatusBar.setHidden(false);
   }, [id]);
+
+  useEffect(() => {
+    Animated.timing(controlsOpacity, {
+      toValue: showControls ? 1 : 0,
+      duration: 200,
+      useNativeDriver: true,
+    }).start();
+  }, [showControls]);
 
   const fetchEpisode = async () => {
     try {
@@ -44,6 +59,27 @@ export default function ReaderScreen() {
       setLoading(false);
     }
   };
+
+  const toggleControls = () => {
+    setShowControls(!showControls);
+  };
+
+  const goToPage = (index: number) => {
+    if (flatListRef.current && index >= 0 && index < totalPages) {
+      flatListRef.current.scrollToIndex({ index, animated: true });
+      setCurrentPage(index);
+    }
+  };
+
+  const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
+    if (viewableItems.length > 0) {
+      setCurrentPage(viewableItems[0].index || 0);
+    }
+  }).current;
+
+  const viewabilityConfig = useRef({
+    itemVisiblePercentThreshold: 50,
+  }).current;
 
   if (loading) {
     return <LoadingSpinner fullScreen text="Chargement de l'épisode..." />;
@@ -63,86 +99,134 @@ export default function ReaderScreen() {
     );
   }
 
-  // Generate demo pages for the reader
-  const demoPages = Array.from({ length: 10 }, (_, i) => ({
-    id: i,
-    content: `Page ${i + 1} de l'épisode ${episode.number}`,
-  }));
+  // Use actual pages or generate demo pages
+  const pages = episode.pages && episode.pages.length > 0
+    ? episode.pages.map((img: string, i: number) => ({ id: i, image: img }))
+    : Array.from({ length: 10 }, (_, i) => ({ id: i, isDemo: true }));
 
-  const totalPages = demoPages.length;
+  const totalPages = pages.length;
+
+  const renderPage = ({ item, index }: { item: any; index: number }) => {
+    if (item.isDemo) {
+      return (
+        <TouchableOpacity 
+          style={styles.page} 
+          onPress={toggleControls}
+          activeOpacity={1}
+        >
+          <View style={styles.demoPageContent}>
+            <Ionicons name="image" size={80} color={Colors.primary} />
+            <Text style={styles.pageText}>Page {index + 1}</Text>
+            <Text style={styles.pageHint}>← Glissez →</Text>
+            <View style={styles.demoNotice}>
+              <Ionicons name="information-circle" size={20} color={Colors.textMuted} />
+              <Text style={styles.demoText}>Contenu de démonstration</Text>
+            </View>
+          </View>
+        </TouchableOpacity>
+      );
+    }
+
+    return (
+      <TouchableOpacity 
+        style={styles.page} 
+        onPress={toggleControls}
+        activeOpacity={1}
+      >
+        <Image 
+          source={{ uri: item.image }} 
+          style={styles.pageImage}
+          resizeMode="contain"
+        />
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <View style={styles.container}>
-      {/* Top Controls */}
-      {showControls && (
-        <View style={[styles.topControls, { paddingTop: insets.top + 10 }]}>
-          <TouchableOpacity style={styles.controlButton} onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={24} color={Colors.white} />
-          </TouchableOpacity>
-          <View style={styles.titleContainer}>
-            <Text style={styles.episodeTitle}>{episode.title}</Text>
-            <Text style={styles.pageIndicator}>
-              Page {currentPage + 1} / {totalPages}
-            </Text>
-          </View>
-          <TouchableOpacity style={styles.controlButton}>
-            <Ionicons name="settings-outline" size={24} color={Colors.white} />
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* Reader Content */}
-      <ScrollView
-        style={styles.readerScroll}
-        pagingEnabled
+      {/* Reader Content - Horizontal Swipe */}
+      <FlatList
+        ref={flatListRef}
+        data={pages}
+        renderItem={renderPage}
+        keyExtractor={(item) => item.id.toString()}
         horizontal
+        pagingEnabled
         showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={(e) => {
-          const page = Math.round(e.nativeEvent.contentOffset.x / width);
-          setCurrentPage(page);
-        }}
-        onTouchStart={() => setShowControls(!showControls)}
+        onViewableItemsChanged={onViewableItemsChanged}
+        viewabilityConfig={viewabilityConfig}
+        getItemLayout={(_, index) => ({
+          length: width,
+          offset: width * index,
+          index,
+        })}
+        initialNumToRender={3}
+        maxToRenderPerBatch={5}
+        windowSize={5}
+      />
+
+      {/* Top Controls */}
+      <Animated.View 
+        style={[
+          styles.topControls, 
+          { paddingTop: insets.top + 10, opacity: controlsOpacity }
+        ]}
+        pointerEvents={showControls ? 'auto' : 'none'}
       >
-        {demoPages.map((page, index) => (
-          <View key={page.id} style={styles.page}>
-            <View style={styles.pageContent}>
-              <Ionicons name="image" size={80} color={Colors.primary} />
-              <Text style={styles.pageText}>{page.content}</Text>
-              <Text style={styles.pageHint}>
-                Glissez pour naviguer entre les pages
-              </Text>
-              <View style={styles.demoNotice}>
-                <Ionicons name="information-circle" size={20} color={Colors.textMuted} />
-                <Text style={styles.demoText}>
-                  Contenu de démonstration - Les vraies pages seront affichées ici
-                </Text>
-              </View>
-            </View>
-          </View>
-        ))}
-      </ScrollView>
+        <TouchableOpacity style={styles.controlButton} onPress={() => router.back()}>
+          <Ionicons name="close" size={24} color={Colors.white} />
+        </TouchableOpacity>
+        <View style={styles.titleContainer}>
+          <Text style={styles.episodeTitle} numberOfLines={1}>{episode.title}</Text>
+          <Text style={styles.pageIndicator}>
+            {currentPage + 1} / {totalPages}
+          </Text>
+        </View>
+        <TouchableOpacity style={styles.controlButton}>
+          <Ionicons name="ellipsis-vertical" size={22} color={Colors.white} />
+        </TouchableOpacity>
+      </Animated.View>
 
       {/* Bottom Controls */}
-      {showControls && (
-        <View style={[styles.bottomControls, { paddingBottom: insets.bottom + 10 }]}>
+      <Animated.View 
+        style={[
+          styles.bottomControls, 
+          { paddingBottom: insets.bottom + 10, opacity: controlsOpacity }
+        ]}
+        pointerEvents={showControls ? 'auto' : 'none'}
+      >
+        {/* Page thumbnails/dots */}
+        <View style={styles.dotsContainer}>
+          {pages.slice(0, Math.min(10, totalPages)).map((_, index) => (
+            <TouchableOpacity
+              key={index}
+              onPress={() => goToPage(index)}
+              style={[
+                styles.dot,
+                currentPage === index && styles.dotActive,
+              ]}
+            />
+          ))}
+          {totalPages > 10 && (
+            <Text style={styles.morePages}>+{totalPages - 10}</Text>
+          )}
+        </View>
+
+        {/* Navigation buttons */}
+        <View style={styles.navRow}>
           <TouchableOpacity
             style={[styles.navButton, currentPage === 0 && styles.navButtonDisabled]}
-            onPress={() => setCurrentPage(Math.max(0, currentPage - 1))}
+            onPress={() => goToPage(currentPage - 1)}
             disabled={currentPage === 0}
           >
-            <Ionicons name="chevron-back" size={24} color={Colors.white} />
-            <Text style={styles.navButtonText}>Préc.</Text>
+            <Ionicons name="chevron-back" size={20} color={Colors.white} />
+            <Text style={styles.navButtonText}>Précédent</Text>
           </TouchableOpacity>
 
-          <View style={styles.progressContainer}>
-            <View style={styles.progressBar}>
-              <View
-                style={[
-                  styles.progressFill,
-                  { width: `${((currentPage + 1) / totalPages) * 100}%` },
-                ]}
-              />
-            </View>
+          <View style={styles.progressInfo}>
+            <Text style={styles.progressText}>
+              {Math.round(((currentPage + 1) / totalPages) * 100)}%
+            </Text>
           </View>
 
           <TouchableOpacity
@@ -150,14 +234,14 @@ export default function ReaderScreen() {
               styles.navButton,
               currentPage === totalPages - 1 && styles.navButtonDisabled,
             ]}
-            onPress={() => setCurrentPage(Math.min(totalPages - 1, currentPage + 1))}
+            onPress={() => goToPage(currentPage + 1)}
             disabled={currentPage === totalPages - 1}
           >
-            <Text style={styles.navButtonText}>Suiv.</Text>
-            <Ionicons name="chevron-forward" size={24} color={Colors.white} />
+            <Text style={styles.navButtonText}>Suivant</Text>
+            <Ionicons name="chevron-forward" size={20} color={Colors.white} />
           </TouchableOpacity>
         </View>
-      )}
+      </Animated.View>
     </View>
   );
 }
@@ -165,7 +249,7 @@ export default function ReaderScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.black,
+    backgroundColor: '#000',
   },
   errorState: {
     flex: 1,
@@ -197,21 +281,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingBottom: 12,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    zIndex: 10,
+    paddingBottom: 16,
+    backgroundColor: 'rgba(0,0,0,0.8)',
   },
   controlButton: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: 'rgba(255,255,255,0.15)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   titleContainer: {
     flex: 1,
     alignItems: 'center',
+    paddingHorizontal: 12,
   },
   episodeTitle: {
     color: Colors.white,
@@ -220,11 +304,8 @@ const styles = StyleSheet.create({
   },
   pageIndicator: {
     color: Colors.textMuted,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  readerScroll: {
-    flex: 1,
+    fontSize: 13,
+    marginTop: 4,
   },
   page: {
     width: width,
@@ -232,20 +313,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  pageContent: {
+  pageImage: {
+    width: width,
+    height: height,
+  },
+  demoPageContent: {
     alignItems: 'center',
     padding: 24,
   },
   pageText: {
     color: Colors.text,
-    fontSize: 20,
-    fontWeight: '600',
+    fontSize: 24,
+    fontWeight: 'bold',
     marginTop: 20,
   },
   pageHint: {
-    color: Colors.textMuted,
-    fontSize: 14,
-    marginTop: 12,
+    color: Colors.primary,
+    fontSize: 16,
+    marginTop: 16,
+    fontWeight: '500',
   },
   demoNotice: {
     flexDirection: 'row',
@@ -253,12 +339,10 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
     padding: 16,
     borderRadius: 12,
-    marginTop: 30,
+    marginTop: 40,
     gap: 10,
-    maxWidth: 300,
   },
   demoText: {
-    flex: 1,
     color: Colors.textMuted,
     fontSize: 13,
   },
@@ -267,42 +351,61 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    backgroundColor: 'rgba(0,0,0,0.8)',
+  },
+  dotsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: 'rgba(255,255,255,0.3)',
+  },
+  dotActive: {
+    backgroundColor: Colors.primary,
+    width: 24,
+  },
+  morePages: {
+    color: Colors.textMuted,
+    fontSize: 12,
+    marginLeft: 4,
+  },
+  navRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    backgroundColor: 'rgba(0,0,0,0.7)',
   },
   navButton: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.primary,
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 8,
-    gap: 4,
+    paddingVertical: 12,
+    borderRadius: 10,
+    gap: 6,
   },
   navButtonDisabled: {
-    backgroundColor: Colors.surfaceLight,
+    backgroundColor: 'rgba(255,255,255,0.1)',
   },
   navButtonText: {
     color: Colors.white,
     fontWeight: '600',
+    fontSize: 14,
   },
-  progressContainer: {
-    flex: 1,
-    paddingHorizontal: 16,
+  progressInfo: {
+    alignItems: 'center',
   },
-  progressBar: {
-    height: 4,
-    backgroundColor: Colors.surfaceLight,
-    borderRadius: 2,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: Colors.primary,
-    borderRadius: 2,
+  progressText: {
+    color: Colors.white,
+    fontSize: 16,
+    fontWeight: 'bold',
   },
 });
