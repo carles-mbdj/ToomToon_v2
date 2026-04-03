@@ -42,3 +42,7 @@ test_reports/
 *.pem
 *.key
 secrets/
+-e 
+# Environment files
+*.env
+*.env.*
