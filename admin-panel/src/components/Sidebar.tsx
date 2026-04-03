@@ -7,7 +7,6 @@ import {
   Newspaper, 
   Settings, 
   LogOut,
-  Menu,
   X
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';

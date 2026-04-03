@@ -3,13 +3,15 @@ import {
   View,
   Text,
   StyleSheet,
-  FlatList,
+  ScrollView,
   TouchableOpacity,
   Dimensions,
   Alert,
   Image,
   StatusBar,
   Animated,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,13 +26,14 @@ export default function ReaderScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const flatListRef = useRef<FlatList>(null);
+  const scrollViewRef = useRef<ScrollView>(null);
   const controlsOpacity = useRef(new Animated.Value(1)).current;
   
   const [episode, setEpisode] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(0);
   const [showControls, setShowControls] = useState(true);
+  const [scrollProgress, setScrollProgress] = useState(0);
 
   useEffect(() => {
     fetchEpisode();
@@ -64,22 +67,21 @@ export default function ReaderScreen() {
     setShowControls(!showControls);
   };
 
-  const goToPage = (index: number) => {
-    if (flatListRef.current && index >= 0 && index < totalPages) {
-      flatListRef.current.scrollToIndex({ index, animated: true });
-      setCurrentPage(index);
-    }
+  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    const totalHeight = contentSize.height - layoutMeasurement.height;
+    const progress = totalHeight > 0 ? (contentOffset.y / totalHeight) * 100 : 0;
+    setScrollProgress(Math.min(100, Math.max(0, progress)));
+    
+    // Calculate current page based on scroll position
+    const pageHeight = width * (4/3); // Aspect ratio 3:4
+    const page = Math.floor(contentOffset.y / pageHeight);
+    setCurrentPage(Math.max(0, page));
   };
 
-  const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
-    if (viewableItems.length > 0) {
-      setCurrentPage(viewableItems[0].index || 0);
-    }
-  }).current;
-
-  const viewabilityConfig = useRef({
-    itemVisiblePercentThreshold: 50,
-  }).current;
+  const scrollToTop = () => {
+    scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+  };
 
   if (loading) {
     return <LoadingSpinner fullScreen text="Chargement de l'épisode..." />;
@@ -106,64 +108,45 @@ export default function ReaderScreen() {
 
   const totalPages = pages.length;
 
-  const renderPage = ({ item, index }: { item: any; index: number }) => {
-    if (item.isDemo) {
-      return (
-        <TouchableOpacity 
-          style={styles.page} 
-          onPress={toggleControls}
-          activeOpacity={1}
-        >
-          <View style={styles.demoPageContent}>
-            <Ionicons name="image" size={80} color={Colors.primary} />
-            <Text style={styles.pageText}>Page {index + 1}</Text>
-            <Text style={styles.pageHint}>← Glissez →</Text>
-            <View style={styles.demoNotice}>
-              <Ionicons name="information-circle" size={20} color={Colors.textMuted} />
-              <Text style={styles.demoText}>Contenu de démonstration</Text>
-            </View>
-          </View>
-        </TouchableOpacity>
-      );
-    }
-
-    return (
-      <TouchableOpacity 
-        style={styles.page} 
-        onPress={toggleControls}
-        activeOpacity={1}
-      >
-        <Image 
-          source={{ uri: item.image }} 
-          style={styles.pageImage}
-          resizeMode="contain"
-        />
-      </TouchableOpacity>
-    );
-  };
-
   return (
     <View style={styles.container}>
-      {/* Reader Content - Horizontal Swipe */}
-      <FlatList
-        ref={flatListRef}
-        data={pages}
-        renderItem={renderPage}
-        keyExtractor={(item) => item.id.toString()}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onViewableItemsChanged={onViewableItemsChanged}
-        viewabilityConfig={viewabilityConfig}
-        getItemLayout={(_, index) => ({
-          length: width,
-          offset: width * index,
-          index,
-        })}
-        initialNumToRender={3}
-        maxToRenderPerBatch={5}
-        windowSize={5}
-      />
+      {/* Reader Content - Vertical Scroll */}
+      <ScrollView
+        ref={scrollViewRef}
+        style={styles.scrollView}
+        showsVerticalScrollIndicator={false}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
+        onTouchStart={toggleControls}
+      >
+        {pages.map((page: any, index: number) => (
+          <View key={page.id} style={styles.page}>
+            {page.isDemo ? (
+              <View style={styles.demoPageContent}>
+                <Ionicons name="image" size={60} color={Colors.primary} />
+                <Text style={styles.pageText}>Page {index + 1}</Text>
+                <Text style={styles.pageHint}>Défilez verticalement ↓</Text>
+              </View>
+            ) : (
+              <Image 
+                source={{ uri: page.image }} 
+                style={styles.pageImage}
+                resizeMode="contain"
+              />
+            )}
+          </View>
+        ))}
+        
+        {/* End of episode */}
+        <View style={styles.endSection}>
+          <Ionicons name="checkmark-circle" size={60} color={Colors.success} />
+          <Text style={styles.endTitle}>Fin de l'épisode</Text>
+          <Text style={styles.endSubtitle}>{episode.title}</Text>
+          <TouchableOpacity style={styles.nextButton} onPress={() => router.back()}>
+            <Text style={styles.nextButtonText}>Retour au webtoon</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
 
       {/* Top Controls */}
       <Animated.View 
@@ -182,64 +165,31 @@ export default function ReaderScreen() {
             {currentPage + 1} / {totalPages}
           </Text>
         </View>
-        <TouchableOpacity style={styles.controlButton}>
-          <Ionicons name="ellipsis-vertical" size={22} color={Colors.white} />
+        <TouchableOpacity style={styles.controlButton} onPress={scrollToTop}>
+          <Ionicons name="arrow-up" size={22} color={Colors.white} />
         </TouchableOpacity>
       </Animated.View>
 
-      {/* Bottom Controls */}
+      {/* Progress Bar (right side) */}
+      <Animated.View 
+        style={[styles.progressBarContainer, { opacity: controlsOpacity }]}
+        pointerEvents="none"
+      >
+        <View style={styles.progressBarTrack}>
+          <View style={[styles.progressBarFill, { height: `${scrollProgress}%` }]} />
+        </View>
+      </Animated.View>
+
+      {/* Bottom Progress */}
       <Animated.View 
         style={[
-          styles.bottomControls, 
+          styles.bottomBar, 
           { paddingBottom: insets.bottom + 10, opacity: controlsOpacity }
         ]}
-        pointerEvents={showControls ? 'auto' : 'none'}
+        pointerEvents="none"
       >
-        {/* Page thumbnails/dots */}
-        <View style={styles.dotsContainer}>
-          {pages.slice(0, Math.min(10, totalPages)).map((_, index) => (
-            <TouchableOpacity
-              key={index}
-              onPress={() => goToPage(index)}
-              style={[
-                styles.dot,
-                currentPage === index && styles.dotActive,
-              ]}
-            />
-          ))}
-          {totalPages > 10 && (
-            <Text style={styles.morePages}>+{totalPages - 10}</Text>
-          )}
-        </View>
-
-        {/* Navigation buttons */}
-        <View style={styles.navRow}>
-          <TouchableOpacity
-            style={[styles.navButton, currentPage === 0 && styles.navButtonDisabled]}
-            onPress={() => goToPage(currentPage - 1)}
-            disabled={currentPage === 0}
-          >
-            <Ionicons name="chevron-back" size={20} color={Colors.white} />
-            <Text style={styles.navButtonText}>Précédent</Text>
-          </TouchableOpacity>
-
-          <View style={styles.progressInfo}>
-            <Text style={styles.progressText}>
-              {Math.round(((currentPage + 1) / totalPages) * 100)}%
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            style={[
-              styles.navButton,
-              currentPage === totalPages - 1 && styles.navButtonDisabled,
-            ]}
-            onPress={() => goToPage(currentPage + 1)}
-            disabled={currentPage === totalPages - 1}
-          >
-            <Text style={styles.navButtonText}>Suivant</Text>
-            <Ionicons name="chevron-forward" size={20} color={Colors.white} />
-          </TouchableOpacity>
+        <View style={styles.progressInfo}>
+          <Text style={styles.progressText}>{Math.round(scrollProgress)}%</Text>
         </View>
       </Animated.View>
     </View>
@@ -250,6 +200,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#000',
+  },
+  scrollView: {
+    flex: 1,
   },
   errorState: {
     flex: 1,
@@ -309,103 +262,98 @@ const styles = StyleSheet.create({
   },
   page: {
     width: width,
-    height: height,
+    minHeight: width * (4/3), // Maintain 3:4 aspect ratio
     justifyContent: 'center',
     alignItems: 'center',
   },
   pageImage: {
     width: width,
-    height: height,
+    height: width * (4/3),
   },
   demoPageContent: {
     alignItems: 'center',
     padding: 24,
+    backgroundColor: Colors.surface,
+    borderRadius: 16,
+    margin: 20,
   },
   pageText: {
     color: Colors.text,
     fontSize: 24,
     fontWeight: 'bold',
-    marginTop: 20,
+    marginTop: 16,
   },
   pageHint: {
     color: Colors.primary,
     fontSize: 16,
-    marginTop: 16,
+    marginTop: 12,
     fontWeight: '500',
   },
-  demoNotice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.surface,
-    padding: 16,
-    borderRadius: 12,
-    marginTop: 40,
-    gap: 10,
+  progressBarContainer: {
+    position: 'absolute',
+    right: 8,
+    top: '20%',
+    bottom: '20%',
+    width: 4,
+    justifyContent: 'center',
   },
-  demoText: {
-    color: Colors.textMuted,
-    fontSize: 13,
+  progressBarTrack: {
+    flex: 1,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    borderRadius: 2,
+    overflow: 'hidden',
   },
-  bottomControls: {
+  progressBarFill: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: Colors.primary,
+    borderRadius: 2,
+  },
+  bottomBar: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    backgroundColor: 'rgba(0,0,0,0.8)',
-  },
-  dotsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 16,
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: 'rgba(255,255,255,0.3)',
-  },
-  dotActive: {
-    backgroundColor: Colors.primary,
-    width: 24,
-  },
-  morePages: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    marginLeft: 4,
-  },
-  navRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  navButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 10,
-    gap: 6,
-  },
-  navButtonDisabled: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
-  },
-  navButtonText: {
-    color: Colors.white,
-    fontWeight: '600',
-    fontSize: 14,
+    paddingTop: 12,
+    backgroundColor: 'rgba(0,0,0,0.6)',
   },
   progressInfo: {
     alignItems: 'center',
   },
   progressText: {
     color: Colors.white,
-    fontSize: 16,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  endSection: {
+    alignItems: 'center',
+    padding: 40,
+    paddingBottom: 100,
+  },
+  endTitle: {
+    color: Colors.success,
+    fontSize: 24,
     fontWeight: 'bold',
+    marginTop: 16,
+  },
+  endSubtitle: {
+    color: Colors.textMuted,
+    fontSize: 16,
+    marginTop: 8,
+  },
+  nextButton: {
+    marginTop: 24,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 32,
+    paddingVertical: 14,
+    borderRadius: 12,
+  },
+  nextButtonText: {
+    color: Colors.white,
+    fontSize: 16,
+    fontWeight: '600',
   },
 });

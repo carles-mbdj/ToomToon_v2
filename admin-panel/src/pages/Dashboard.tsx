@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, Users, Eye, TrendingUp, Newspaper, Crown } from 'lucide-react';
+import { BookOpen, Users, Eye, Newspaper, Crown } from 'lucide-react';
 import { webtoonsApi, usersApi, articlesApi } from '../api/services';
 import toast from 'react-hot-toast';
 

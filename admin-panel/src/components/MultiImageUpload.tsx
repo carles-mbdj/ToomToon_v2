@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Upload, X, Plus, GripVertical } from 'lucide-react';
+import { X, Plus } from 'lucide-react';
 
 interface MultiImageUploadProps {
   value: string[];

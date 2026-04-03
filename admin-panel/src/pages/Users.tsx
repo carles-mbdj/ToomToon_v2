@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Search, Crown, User, Trash2, MoreVertical } from 'lucide-react';
+import { Search, Crown, User, Trash2 } from 'lucide-react';
 import { usersApi } from '../api/services';
 import toast from 'react-hot-toast';
 

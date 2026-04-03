@@ -1,6 +1,6 @@
 import React from 'react';
 import { useAuth } from '../context/AuthContext';
-import { User, Shield, Bell, Palette } from 'lucide-react';
+import { User, Shield, Palette } from 'lucide-react';
 
 export const Settings: React.FC = () => {
   const { user } = useAuth();

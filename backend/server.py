@@ -1,5 +1,7 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -15,6 +17,7 @@ import jwt
 import secrets
 
 ROOT_DIR = Path(__file__).parent
+ADMIN_DIR = ROOT_DIR.parent / 'admin-panel' / 'dist'
 load_dotenv(ROOT_DIR / '.env')
 
 # MongoDB connection
@@ -1534,12 +1537,37 @@ async def health_check():
 # Include the router in the main app
 app.include_router(api_router)
 
+# Serve admin panel static files
+if ADMIN_DIR.exists():
+    # Serve static assets
+    app.mount("/admin/assets", StaticFiles(directory=ADMIN_DIR / "assets"), name="admin-assets")
+    
+    # Serve admin panel index.html for all /admin routes (SPA support)
+    @app.get("/admin/{full_path:path}")
+    async def serve_admin(full_path: str):
+        # For any /admin route, serve index.html (SPA routing)
+        return FileResponse(ADMIN_DIR / "index.html")
+    
+    @app.get("/admin")
+    async def serve_admin_root():
+        return FileResponse(ADMIN_DIR / "index.html")
+
+# Get allowed origins from environment or use restrictive defaults
+ALLOWED_ORIGINS = os.environ.get('ALLOWED_ORIGINS', '').split(',')
+if not ALLOWED_ORIGINS or ALLOWED_ORIGINS == ['']:
+    # In development, allow the preview URL
+    ALLOWED_ORIGINS = [
+        "https://african-webtoons.preview.emergentagent.com",
+        "http://localhost:3000",
+        "http://localhost:8001",
+    ]
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 # Configure logging

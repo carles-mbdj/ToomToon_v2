@@ -20,13 +20,11 @@ import {
 interface RichTextEditorProps {
   value: string;
   onChange: (value: string) => void;
-  placeholder?: string;
 }
 
 export const RichTextEditor: React.FC<RichTextEditorProps> = ({ 
   value, 
-  onChange,
-  placeholder = 'Écrivez votre article...'
+  onChange
 }) => {
   const editor = useEditor({
     extensions: [
