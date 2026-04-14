@@ -15,9 +15,12 @@ export const Users: React.FC = () => {
   const fetchUsers = async () => {
     try {
       const response = await usersApi.getAll();
-      setUsers(response.data);
+      // API returns { total: number, users: [...] }
+      const usersData = response.data.users || response.data;
+      setUsers(Array.isArray(usersData) ? usersData : []);
     } catch (error) {
       toast.error('Erreur lors du chargement');
+      setUsers([]);
     } finally {
       setLoading(false);
     }
