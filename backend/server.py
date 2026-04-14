@@ -1534,23 +1534,30 @@ async def root():
 async def health_check():
     return {"status": "healthy", "timestamp": datetime.utcnow().isoformat()}
 
-# Include the router in the main app
-app.include_router(api_router)
-
-# Serve admin panel static files
+# Serve admin panel static files under /api/admin (to work with K8s ingress)
+# Must be defined BEFORE including the router
 if ADMIN_DIR.exists():
-    # Serve static assets
-    app.mount("/admin/assets", StaticFiles(directory=ADMIN_DIR / "assets"), name="admin-assets")
+    # Serve static assets under /api/admin/assets
+    @api_router.get("/admin/assets/{file_path:path}")
+    async def serve_admin_assets(file_path: str):
+        asset_path = ADMIN_DIR / "assets" / file_path
+        if asset_path.exists():
+            return FileResponse(asset_path)
+        raise HTTPException(status_code=404, detail="Asset not found")
     
-    # Serve admin panel index.html for all /admin routes (SPA support)
-    @app.get("/admin/{full_path:path}")
-    async def serve_admin(full_path: str):
-        # For any /admin route, serve index.html (SPA routing)
-        return FileResponse(ADMIN_DIR / "index.html")
-    
-    @app.get("/admin")
+    # Root admin route
+    @api_router.get("/admin")
     async def serve_admin_root():
         return FileResponse(ADMIN_DIR / "index.html")
+    
+    # Serve admin panel index.html for all /api/admin routes (SPA support)
+    @api_router.get("/admin/{full_path:path}")
+    async def serve_admin(full_path: str):
+        # For any /api/admin route, serve index.html (SPA routing)
+        return FileResponse(ADMIN_DIR / "index.html")
+
+# Include the router in the main app
+app.include_router(api_router)
 
 # Get allowed origins from environment or use restrictive defaults
 ALLOWED_ORIGINS = os.environ.get('ALLOWED_ORIGINS', '').split(',')

@@ -63,7 +63,7 @@ function AppRoutes() {
 
 function App() {
   return (
-    <BrowserRouter basename="/admin">
+    <BrowserRouter basename="/api/admin">
       <AuthProvider>
         <AppRoutes />
         <Toaster
