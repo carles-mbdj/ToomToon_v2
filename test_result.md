@@ -103,7 +103,7 @@
 #====================================================================================================
 
 
-user_problem_statement: "Développer ToomToon - Application mobile de lecture de webtoons africains avec authentification, abonnements, lecture d'épisodes, calendrier de diffusion et gestion des genres. Nouvelles fonctionnalités: Upload d'images, commentaires, Toom-Mag, mot de passe oublié"
+user_problem_statement: "Développer ToomToon - Application mobile de lecture de webtoons africains avec authentification, abonnements, lecture d'épisodes, calendrier de diffusion et gestion des genres. Nouvelles fonctionnalités: Upload d'images, commentaires, Toom-Mag, mot de passe oublié. Panel admin avec gestion genres et abonnements."
 
 backend:
   - task: "API Health Check"
@@ -117,6 +117,21 @@ backend:
       - working: true
         agent: "main"
         comment: "API health endpoint returns healthy status"
+
+  - task: "Genres CRUD API"
+    implemented: true
+    working: true
+    file: "backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Implemented full CRUD for genres: GET /genres, POST /admin/genres, PUT /admin/genres/{id}, DELETE /admin/genres/{id}. Auto-creates genres from existing webtoons on first call."
+      - working: true
+        agent: "testing"
+        comment: "Comprehensive testing completed successfully (7/7 tests passed). All CRUD operations working: GET /api/genres returns 8 genres with webtoon_count, POST /api/admin/genres creates new genres with admin auth, PUT /api/admin/genres/{id} updates genre names and propagates to webtoons, DELETE /api/admin/genres/{id} properly protects genres with webtoons (400 error) and allows deletion of empty genres. Authentication protection working correctly (401/403 without auth). All test scenarios from review request completed successfully."
 
   - task: "User Registration & Login (Email/Password)"
     implemented: true
@@ -427,3 +442,5 @@ agent_communication:
     message: "Implemented 4 new features: 1) Image Upload for webtoons/episodes, 2) Comments system on webtoons and articles, 3) Toom-Mag magazine section with articles, 4) Forgot password flow. Backend endpoints and frontend screens all added. Need testing for new APIs: comments, articles, password reset, and image upload."
   - agent: "testing"
     message: "NEW FEATURES TESTING COMPLETED - Comprehensive testing of all 4 new backend features completed with 92% success rate (23/25 tests passed). RESULTS: ✅ Image Upload API (100% working) - webtoon covers, episode pages upload/add working perfectly with admin auth. ✅ Comments API (100% working) - GET/POST/LIKE/DELETE on webtoons, episodes, and articles fully functional. ✅ Password Reset API (100% working) - complete 3-step flow (forgot/verify/reset) tested and operational. ✅ Articles API (95% working) - GET/POST/DELETE working, minor issue with PUT requiring all fields instead of partial update (needs ArticleUpdate model). All core functionality operational, ready for production use."
+  - agent: "testing"
+    message: "GENRES CRUD API TESTING COMPLETED - All 7 test scenarios passed successfully (100% success rate). Tested: GET /api/genres (returns 8 genres with webtoon_count), POST /api/admin/genres (creates new genres with admin auth), PUT /api/admin/genres/{id} (updates genre names), DELETE /api/admin/genres/{id} (protects genres with webtoons, allows deletion of empty genres). Authentication protection verified. All requirements from review request fulfilled. Genres API fully operational and ready for production."

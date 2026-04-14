@@ -594,10 +594,118 @@ async def create_episode(episode_data: EpisodeCreate):
 
 # ==================== GENRE ROUTES ====================
 
+class Genre(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    webtoon_count: int = 0
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+class GenreCreate(BaseModel):
+    name: str
+
 @api_router.get("/genres")
 async def get_genres():
-    genres = await db.webtoons.distinct("genre")
-    return genres
+    """Get all genres with webtoon count"""
+    # First, get all genres from collection
+    genres_from_db = await db.genres.find().to_list(100)
+    
+    # If no genres in collection, extract from webtoons
+    if not genres_from_db:
+        genre_names = await db.webtoons.distinct("genre")
+        for name in genre_names:
+            if name:
+                count = await db.webtoons.count_documents({"genre": name})
+                genre = Genre(name=name, webtoon_count=count)
+                await db.genres.insert_one(genre.dict())
+        genres_from_db = await db.genres.find().to_list(100)
+    
+    # Update webtoon counts
+    result = []
+    for g in genres_from_db:
+        count = await db.webtoons.count_documents({"genre": g.get("name")})
+        result.append({
+            "id": g.get("id"),
+            "name": g.get("name"),
+            "webtoon_count": count,
+            "created_at": g.get("created_at").isoformat() if g.get("created_at") else None
+        })
+    
+    return result
+
+@api_router.post("/admin/genres")
+async def create_genre(
+    genre_data: GenreCreate,
+    admin: User = Depends(require_admin)
+):
+    """Create a new genre (admin only)"""
+    # Check if genre exists
+    existing = await db.genres.find_one({"name": {"$regex": f"^{genre_data.name}$", "$options": "i"}})
+    if existing:
+        raise HTTPException(status_code=400, detail="Ce genre existe déjà")
+    
+    genre = Genre(name=genre_data.name)
+    await db.genres.insert_one(genre.dict())
+    
+    return {
+        "id": genre.id,
+        "name": genre.name,
+        "webtoon_count": 0,
+        "created_at": genre.created_at.isoformat()
+    }
+
+@api_router.put("/admin/genres/{genre_id}")
+async def update_genre(
+    genre_id: str,
+    genre_data: GenreCreate,
+    admin: User = Depends(require_admin)
+):
+    """Update a genre (admin only)"""
+    genre = await db.genres.find_one({"id": genre_id})
+    if not genre:
+        raise HTTPException(status_code=404, detail="Genre non trouvé")
+    
+    old_name = genre.get("name")
+    
+    # Update genre name
+    await db.genres.update_one(
+        {"id": genre_id},
+        {"$set": {"name": genre_data.name}}
+    )
+    
+    # Update all webtoons with old genre name
+    await db.webtoons.update_many(
+        {"genre": old_name},
+        {"$set": {"genre": genre_data.name}}
+    )
+    
+    count = await db.webtoons.count_documents({"genre": genre_data.name})
+    
+    return {
+        "id": genre_id,
+        "name": genre_data.name,
+        "webtoon_count": count
+    }
+
+@api_router.delete("/admin/genres/{genre_id}")
+async def delete_genre(
+    genre_id: str,
+    admin: User = Depends(require_admin)
+):
+    """Delete a genre (admin only)"""
+    genre = await db.genres.find_one({"id": genre_id})
+    if not genre:
+        raise HTTPException(status_code=404, detail="Genre non trouvé")
+    
+    # Check if webtoons use this genre
+    count = await db.webtoons.count_documents({"genre": genre.get("name")})
+    if count > 0:
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Impossible de supprimer: {count} webtoon(s) utilisent ce genre"
+        )
+    
+    await db.genres.delete_one({"id": genre_id})
+    return {"success": True}
 
 # ==================== SUBSCRIPTION ROUTES (MOCK) ====================
 

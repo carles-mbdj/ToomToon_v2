@@ -23,6 +23,23 @@ body {
   color: var(--text);
 }
 
+/* Select styling for dark theme */
+select {
+  color: white !important;
+  background-color: var(--surface-light) !important;
+}
+
+select option {
+  background-color: #1F2A48 !important;
+  color: white !important;
+  padding: 8px;
+}
+
+select:focus {
+  outline: none;
+  border-color: var(--primary) !important;
+}
+
 /* Scrollbar styling */
 ::-webkit-scrollbar {
   width: 8px;
