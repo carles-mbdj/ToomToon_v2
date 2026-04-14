@@ -25,6 +25,21 @@ export default function SearchScreen() {
   const [loading, setLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
 
+  // Auto-search when query changes (with debounce)
+  useEffect(() => {
+    if (!query.trim()) {
+      setResults([]);
+      setHasSearched(false);
+      return;
+    }
+
+    const timeoutId = setTimeout(() => {
+      handleSearch();
+    }, 500); // 500ms debounce
+
+    return () => clearTimeout(timeoutId);
+  }, [query]);
+
   const handleSearch = async () => {
     if (!query.trim()) return;
     
