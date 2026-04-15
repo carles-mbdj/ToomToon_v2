@@ -119,6 +119,7 @@ class Webtoon(BaseModel):
     season: int = 1
     status: str = "ongoing"  # ongoing, completed
     diffusion_day: Optional[str] = None  # lundi, mardi, etc.
+    is_featured: bool = False  # Webtoon en exclusivité
     created_at: datetime = Field(default_factory=datetime.utcnow)
     total_episodes: int = 0
     views: int = 0
@@ -132,6 +133,7 @@ class WebtoonCreate(BaseModel):
     season: int = 1
     status: str = "ongoing"
     diffusion_day: Optional[str] = None
+    is_featured: bool = False
 
 class WebtoonUpdate(BaseModel):
     title: Optional[str] = None
@@ -142,6 +144,7 @@ class WebtoonUpdate(BaseModel):
     season: Optional[int] = None
     status: Optional[str] = None
     diffusion_day: Optional[str] = None
+    is_featured: Optional[bool] = None
 
 class Subscription(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
@@ -509,8 +512,15 @@ async def get_webtoons(
 
 @api_router.get("/webtoons/featured", response_model=List[Webtoon])
 async def get_featured_webtoons():
-    webtoons = await db.webtoons.find({"status": "ongoing"}).sort("views", -1).limit(5).to_list(5)
-    return [Webtoon(**w) for w in webtoons]
+    """Get featured webtoons (is_featured=True) or top ongoing by views"""
+    # First try to get webtoons marked as featured
+    featured = await db.webtoons.find({"is_featured": True, "status": "ongoing"}).sort("views", -1).limit(5).to_list(5)
+    
+    # If no featured, fallback to top ongoing by views
+    if not featured:
+        featured = await db.webtoons.find({"status": "ongoing"}).sort("views", -1).limit(5).to_list(5)
+    
+    return [Webtoon(**w) for w in featured]
 
 @api_router.get("/webtoons/{webtoon_id}", response_model=Webtoon)
 async def get_webtoon(webtoon_id: str):
@@ -568,7 +578,26 @@ async def get_episode(
     
     ep = Episode(**episode)
     
-    # Check if user can access this episode
+    # Get webtoon to check status
+    webtoon = await db.webtoons.find_one({"id": ep.webtoon_id})
+    if not webtoon:
+        raise HTTPException(status_code=404, detail="Webtoon non trouvé")
+    
+    # Block access to non-free episodes of ongoing webtoons
+    if webtoon.get("status") == "ongoing" and not ep.is_free:
+        # Only allow access if user has a valid subscription
+        if not current_user:
+            raise HTTPException(
+                status_code=401, 
+                detail="Connectez-vous pour accéder à cet épisode d'un webtoon en cours"
+            )
+        if not current_user.subscription_type or (current_user.subscription_end and current_user.subscription_end < datetime.utcnow()):
+            raise HTTPException(
+                status_code=403, 
+                detail="Abonnement requis pour accéder aux épisodes premium des webtoons en cours"
+            )
+    
+    # Check if user can access this episode (premium check)
     if not ep.is_free:
         if not current_user:
             raise HTTPException(status_code=401, detail="Connectez-vous pour accéder à cet épisode")
