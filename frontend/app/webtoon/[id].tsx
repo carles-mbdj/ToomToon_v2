@@ -58,6 +58,33 @@ export default function WebtoonDetailScreen() {
   };
 
   const handleEpisodePress = (episode: any) => {
+    // Check if webtoon is ongoing and episode is not free
+    if (webtoon?.status === 'ongoing' && !episode.is_free) {
+      if (!isAuthenticated) {
+        Alert.alert(
+          'Connexion requise',
+          'Connectez-vous pour accéder aux épisodes premium',
+          [
+            { text: 'Annuler', style: 'cancel' },
+            { text: 'Se connecter', onPress: () => router.push('/auth') },
+          ]
+        );
+        return;
+      }
+      if (!user?.subscription_type) {
+        Alert.alert(
+          'Abonnement requis',
+          'Ce webtoon est en cours de publication. Abonnez-vous pour accéder aux épisodes premium.',
+          [
+            { text: 'Annuler', style: 'cancel' },
+            { text: "S'abonner", onPress: () => router.push('/(tabs)/subscription') },
+          ]
+        );
+        return;
+      }
+    }
+    
+    // Regular premium check for completed webtoons
     if (!episode.is_free) {
       if (!isAuthenticated) {
         Alert.alert(
@@ -167,6 +194,15 @@ export default function WebtoonDetailScreen() {
               <View style={styles.genreBadge}>
                 <Text style={styles.genreText}>{webtoon.genre}</Text>
               </View>
+              {webtoon.status === 'ongoing' ? (
+                <View style={styles.ongoingBadge}>
+                  <Text style={styles.ongoingText}>En cours</Text>
+                </View>
+              ) : (
+                <View style={styles.completedBadge}>
+                  <Text style={styles.completedText}>Terminé</Text>
+                </View>
+              )}
               <Text style={styles.season}>Saison {webtoon.season}</Text>
             </View>
             <View style={styles.statsRow}>
@@ -359,6 +395,28 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   genreText: {
+    color: Colors.white,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  ongoingBadge: {
+    backgroundColor: Colors.warning,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  ongoingText: {
+    color: '#000',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  completedBadge: {
+    backgroundColor: Colors.success,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  completedText: {
     color: Colors.white,
     fontSize: 12,
     fontWeight: '600',

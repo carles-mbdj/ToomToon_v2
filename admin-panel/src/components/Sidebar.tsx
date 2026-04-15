@@ -7,7 +7,9 @@ import {
   Newspaper, 
   Settings, 
   LogOut,
-  X
+  X,
+  Tag,
+  CreditCard
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -19,7 +21,9 @@ interface SidebarProps {
 const navItems = [
   { to: '/', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/webtoons', icon: BookOpen, label: 'Catalogue Webtoons' },
+  { to: '/genres', icon: Tag, label: 'Genres' },
   { to: '/users', icon: Users, label: 'Utilisateurs' },
+  { to: '/subscriptions', icon: CreditCard, label: 'Abonnements' },
   { to: '/articles', icon: Newspaper, label: 'Toom-Mag' },
   { to: '/settings', icon: Settings, label: 'Paramètres' },
 ];

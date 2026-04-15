@@ -5,7 +5,6 @@ import { View, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Colors } from '../src/constants/colors';
 import { useAuthStore } from '../src/store/authStore';
-import { seedApi } from '../src/services/api';
 
 export default function RootLayout() {
   const { checkAuth } = useAuthStore();
@@ -13,9 +12,7 @@ export default function RootLayout() {
   useEffect(() => {
     // Check authentication on app start
     checkAuth();
-    
-    // Seed database on first load
-    seedApi.seed().catch(() => {});
+    // NOTE: Seed removed to preserve data created via admin panel
   }, []);
 
   return (
@@ -36,12 +33,9 @@ export default function RootLayout() {
           <Stack.Screen name="reader/[id]" options={{ animation: 'fade' }} />
           <Stack.Screen name="search" options={{ animation: 'slide_from_right' }} />
           <Stack.Screen name="settings" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="admin/index" options={{ animation: 'slide_from_bottom' }} />
-          <Stack.Screen name="admin/dashboard" />
-          <Stack.Screen name="admin/webtoons" />
-          <Stack.Screen name="admin/users" />
-          <Stack.Screen name="admin/subscriptions" />
-          <Stack.Screen name="admin/episodes" />
+          <Stack.Screen name="magazine" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="article/[id]" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="forgot-password" options={{ animation: 'slide_from_bottom' }} />
         </Stack>
       </View>
     </SafeAreaProvider>

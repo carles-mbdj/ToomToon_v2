@@ -51,6 +51,17 @@ export const articlesApi = {
 // Genres
 export const genresApi = {
   getAll: () => api.get('/genres'),
+  create: (data: any) => api.post('/admin/genres', data),
+  update: (id: string, data: any) => api.put(`/admin/genres/${id}`, data),
+  delete: (id: string) => api.delete(`/admin/genres/${id}`),
+};
+
+// Subscriptions
+export const subscriptionsApi = {
+  getPlans: () => api.get('/subscriptions/plans'),
+  createPlan: (data: any) => api.post('/admin/subscriptions/plans', data),
+  updatePlan: (id: string, data: any) => api.put(`/admin/subscriptions/plans/${id}`, data),
+  deletePlan: (id: string) => api.delete(`/admin/subscriptions/plans/${id}`),
 };
 
 // Stats

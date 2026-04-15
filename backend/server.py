@@ -119,6 +119,7 @@ class Webtoon(BaseModel):
     season: int = 1
     status: str = "ongoing"  # ongoing, completed
     diffusion_day: Optional[str] = None  # lundi, mardi, etc.
+    is_featured: bool = False  # Webtoon en exclusivité
     created_at: datetime = Field(default_factory=datetime.utcnow)
     total_episodes: int = 0
     views: int = 0
@@ -132,6 +133,7 @@ class WebtoonCreate(BaseModel):
     season: int = 1
     status: str = "ongoing"
     diffusion_day: Optional[str] = None
+    is_featured: bool = False
 
 class WebtoonUpdate(BaseModel):
     title: Optional[str] = None
@@ -142,6 +144,7 @@ class WebtoonUpdate(BaseModel):
     season: Optional[int] = None
     status: Optional[str] = None
     diffusion_day: Optional[str] = None
+    is_featured: Optional[bool] = None
 
 class Subscription(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
@@ -509,8 +512,15 @@ async def get_webtoons(
 
 @api_router.get("/webtoons/featured", response_model=List[Webtoon])
 async def get_featured_webtoons():
-    webtoons = await db.webtoons.find({"status": "ongoing"}).sort("views", -1).limit(5).to_list(5)
-    return [Webtoon(**w) for w in webtoons]
+    """Get featured webtoons (is_featured=True) or top ongoing by views"""
+    # First try to get webtoons marked as featured
+    featured = await db.webtoons.find({"is_featured": True, "status": "ongoing"}).sort("views", -1).limit(5).to_list(5)
+    
+    # If no featured, fallback to top ongoing by views
+    if not featured:
+        featured = await db.webtoons.find({"status": "ongoing"}).sort("views", -1).limit(5).to_list(5)
+    
+    return [Webtoon(**w) for w in featured]
 
 @api_router.get("/webtoons/{webtoon_id}", response_model=Webtoon)
 async def get_webtoon(webtoon_id: str):
@@ -568,7 +578,26 @@ async def get_episode(
     
     ep = Episode(**episode)
     
-    # Check if user can access this episode
+    # Get webtoon to check status
+    webtoon = await db.webtoons.find_one({"id": ep.webtoon_id})
+    if not webtoon:
+        raise HTTPException(status_code=404, detail="Webtoon non trouvé")
+    
+    # Block access to non-free episodes of ongoing webtoons
+    if webtoon.get("status") == "ongoing" and not ep.is_free:
+        # Only allow access if user has a valid subscription
+        if not current_user:
+            raise HTTPException(
+                status_code=401, 
+                detail="Connectez-vous pour accéder à cet épisode d'un webtoon en cours"
+            )
+        if not current_user.subscription_type or (current_user.subscription_end and current_user.subscription_end < datetime.utcnow()):
+            raise HTTPException(
+                status_code=403, 
+                detail="Abonnement requis pour accéder aux épisodes premium des webtoons en cours"
+            )
+    
+    # Check if user can access this episode (premium check)
     if not ep.is_free:
         if not current_user:
             raise HTTPException(status_code=401, detail="Connectez-vous pour accéder à cet épisode")
@@ -594,10 +623,118 @@ async def create_episode(episode_data: EpisodeCreate):
 
 # ==================== GENRE ROUTES ====================
 
+class Genre(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    webtoon_count: int = 0
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+class GenreCreate(BaseModel):
+    name: str
+
 @api_router.get("/genres")
 async def get_genres():
-    genres = await db.webtoons.distinct("genre")
-    return genres
+    """Get all genres with webtoon count"""
+    # First, get all genres from collection
+    genres_from_db = await db.genres.find().to_list(100)
+    
+    # If no genres in collection, extract from webtoons
+    if not genres_from_db:
+        genre_names = await db.webtoons.distinct("genre")
+        for name in genre_names:
+            if name:
+                count = await db.webtoons.count_documents({"genre": name})
+                genre = Genre(name=name, webtoon_count=count)
+                await db.genres.insert_one(genre.dict())
+        genres_from_db = await db.genres.find().to_list(100)
+    
+    # Update webtoon counts
+    result = []
+    for g in genres_from_db:
+        count = await db.webtoons.count_documents({"genre": g.get("name")})
+        result.append({
+            "id": g.get("id"),
+            "name": g.get("name"),
+            "webtoon_count": count,
+            "created_at": g.get("created_at").isoformat() if g.get("created_at") else None
+        })
+    
+    return result
+
+@api_router.post("/admin/genres")
+async def create_genre(
+    genre_data: GenreCreate,
+    admin: User = Depends(require_admin)
+):
+    """Create a new genre (admin only)"""
+    # Check if genre exists
+    existing = await db.genres.find_one({"name": {"$regex": f"^{genre_data.name}$", "$options": "i"}})
+    if existing:
+        raise HTTPException(status_code=400, detail="Ce genre existe déjà")
+    
+    genre = Genre(name=genre_data.name)
+    await db.genres.insert_one(genre.dict())
+    
+    return {
+        "id": genre.id,
+        "name": genre.name,
+        "webtoon_count": 0,
+        "created_at": genre.created_at.isoformat()
+    }
+
+@api_router.put("/admin/genres/{genre_id}")
+async def update_genre(
+    genre_id: str,
+    genre_data: GenreCreate,
+    admin: User = Depends(require_admin)
+):
+    """Update a genre (admin only)"""
+    genre = await db.genres.find_one({"id": genre_id})
+    if not genre:
+        raise HTTPException(status_code=404, detail="Genre non trouvé")
+    
+    old_name = genre.get("name")
+    
+    # Update genre name
+    await db.genres.update_one(
+        {"id": genre_id},
+        {"$set": {"name": genre_data.name}}
+    )
+    
+    # Update all webtoons with old genre name
+    await db.webtoons.update_many(
+        {"genre": old_name},
+        {"$set": {"genre": genre_data.name}}
+    )
+    
+    count = await db.webtoons.count_documents({"genre": genre_data.name})
+    
+    return {
+        "id": genre_id,
+        "name": genre_data.name,
+        "webtoon_count": count
+    }
+
+@api_router.delete("/admin/genres/{genre_id}")
+async def delete_genre(
+    genre_id: str,
+    admin: User = Depends(require_admin)
+):
+    """Delete a genre (admin only)"""
+    genre = await db.genres.find_one({"id": genre_id})
+    if not genre:
+        raise HTTPException(status_code=404, detail="Genre non trouvé")
+    
+    # Check if webtoons use this genre
+    count = await db.webtoons.count_documents({"genre": genre.get("name")})
+    if count > 0:
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Impossible de supprimer: {count} webtoon(s) utilisent ce genre"
+        )
+    
+    await db.genres.delete_one({"id": genre_id})
+    return {"success": True}
 
 # ==================== SUBSCRIPTION ROUTES (MOCK) ====================
 
@@ -1534,23 +1671,30 @@ async def root():
 async def health_check():
     return {"status": "healthy", "timestamp": datetime.utcnow().isoformat()}
 
-# Include the router in the main app
-app.include_router(api_router)
-
-# Serve admin panel static files
+# Serve admin panel static files under /api/admin (to work with K8s ingress)
+# Must be defined BEFORE including the router
 if ADMIN_DIR.exists():
-    # Serve static assets
-    app.mount("/admin/assets", StaticFiles(directory=ADMIN_DIR / "assets"), name="admin-assets")
+    # Serve static assets under /api/admin/assets
+    @api_router.get("/admin/assets/{file_path:path}")
+    async def serve_admin_assets(file_path: str):
+        asset_path = ADMIN_DIR / "assets" / file_path
+        if asset_path.exists():
+            return FileResponse(asset_path)
+        raise HTTPException(status_code=404, detail="Asset not found")
     
-    # Serve admin panel index.html for all /admin routes (SPA support)
-    @app.get("/admin/{full_path:path}")
-    async def serve_admin(full_path: str):
-        # For any /admin route, serve index.html (SPA routing)
-        return FileResponse(ADMIN_DIR / "index.html")
-    
-    @app.get("/admin")
+    # Root admin route
+    @api_router.get("/admin")
     async def serve_admin_root():
         return FileResponse(ADMIN_DIR / "index.html")
+    
+    # Serve admin panel index.html for all /api/admin routes (SPA support)
+    @api_router.get("/admin/{full_path:path}")
+    async def serve_admin(full_path: str):
+        # For any /api/admin route, serve index.html (SPA routing)
+        return FileResponse(ADMIN_DIR / "index.html")
+
+# Include the router in the main app
+app.include_router(api_router)
 
 # Get allowed origins from environment or use restrictive defaults
 ALLOWED_ORIGINS = os.environ.get('ALLOWED_ORIGINS', '').split(',')

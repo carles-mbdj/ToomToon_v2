@@ -12,6 +12,8 @@ import { EpisodeForm } from './pages/EpisodeForm';
 import { Users } from './pages/Users';
 import { Articles } from './pages/Articles';
 import { ArticleForm } from './pages/ArticleForm';
+import { Genres } from './pages/Genres';
+import { Subscriptions } from './pages/Subscriptions';
 import { Settings } from './pages/Settings';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -52,6 +54,8 @@ function AppRoutes() {
         <Route path="webtoons/:webtoonId/episodes/new" element={<EpisodeForm />} />
         <Route path="webtoons/:webtoonId/episodes/:episodeId" element={<EpisodeForm />} />
         <Route path="users" element={<Users />} />
+        <Route path="genres" element={<Genres />} />
+        <Route path="subscriptions" element={<Subscriptions />} />
         <Route path="articles" element={<Articles />} />
         <Route path="articles/new" element={<ArticleForm />} />
         <Route path="articles/:id" element={<ArticleForm />} />
@@ -63,7 +67,7 @@ function AppRoutes() {
 
 function App() {
   return (
-    <BrowserRouter basename="/admin">
+    <BrowserRouter basename="/api/admin">
       <AuthProvider>
         <AppRoutes />
         <Toaster
