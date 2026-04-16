@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 // Use relative URL - works with same domain
-const API_BASE_URL = '/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8001/api';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -9,7 +9,7 @@ const api = axios.create({
     'Content-Type': 'application/json',
   },
   withCredentials: true,
-});
+}); 
 
 // Add auth token to requests
 api.interceptors.request.use((config) => {

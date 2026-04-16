@@ -106,7 +106,7 @@ cd admin-panel
 
 ### Installer les dépendances
 ```bash
-npm install
+npm install 
 ```
 
 ### Configurer l'URL de l'API
