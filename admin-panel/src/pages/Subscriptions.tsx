@@ -1,25 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Edit, Trash2, CreditCard, Save, X, Check } from 'lucide-react';
+import { Plus, Edit, Trash2, CreditCard, Save, X, Check, DollarSign } from 'lucide-react';
 import { subscriptionsApi } from '../api/services';
 import toast from 'react-hot-toast';
 
-const DEFAULT_PLANS = [
-  { id: '1', name: '1 Mois', duration_days: 30, price: 2000, currency: 'XAF', features: ['Accès illimité', 'Sans publicité'] },
-  { id: '2', name: '3 Mois', duration_days: 90, price: 5000, currency: 'XAF', features: ['Accès illimité', 'Sans publicité', '-17% de réduction'] },
-  { id: '3', name: '1 An', duration_days: 365, price: 15000, currency: 'XAF', features: ['Accès illimité', 'Sans publicité', '-37% de réduction', 'Accès anticipé'] },
-];
+const CURRENCIES = ['EUR', 'USD', 'XAF'];
 
 export const Subscriptions: React.FC = () => {
-  const [plans, setPlans] = useState<any[]>(DEFAULT_PLANS);
+  const [plans, setPlans] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingPlan, setEditingPlan] = useState<any>(null);
   const [form, setForm] = useState({
+    id: '',
     name: '',
     duration_days: 30,
-    price: 0,
-    currency: 'XAF',
+    prices: { EUR: 300, USD: 350, XAF: 2000 },
     features: '',
+    popular: false,
   });
 
   useEffect(() => {
@@ -33,22 +30,27 @@ export const Subscriptions: React.FC = () => {
         setPlans(response.data);
       }
     } catch (error) {
-      // Use default plans if API fails
-      console.log('Using default plans');
+      console.log('Error fetching plans');
+      toast.error('Erreur lors du chargement des plans');
     } finally {
       setLoading(false);
     }
   };
 
   const handleSave = async () => {
-    if (!form.name.trim() || form.price <= 0) {
-      toast.error('Nom et prix requis');
+    if (!form.name.trim() || !form.id.trim()) {
+      toast.error('ID et nom requis');
       return;
     }
 
     const planData = {
-      ...form,
+      id: form.id,
+      name: form.name,
+      duration_days: form.duration_days,
+      prices: form.prices,
       features: form.features.split('\n').filter(f => f.trim()),
+      popular: form.popular,
+      active: true,
     };
 
     try {
@@ -70,11 +72,12 @@ export const Subscriptions: React.FC = () => {
   const handleEdit = (plan: any) => {
     setEditingPlan(plan);
     setForm({
+      id: plan.id,
       name: plan.name,
       duration_days: plan.duration_days,
-      price: plan.price,
-      currency: plan.currency || 'XAF',
+      prices: plan.prices || { EUR: 0, USD: 0, XAF: 0 },
       features: (plan.features || []).join('\n'),
+      popular: plan.popular || false,
     });
     setShowModal(true);
   };
@@ -83,7 +86,7 @@ export const Subscriptions: React.FC = () => {
     if (!confirm(`Supprimer le plan "${name}" ?`)) return;
     try {
       await subscriptionsApi.deletePlan(id);
-      toast.success('Plan supprimé');
+      toast.success('Plan désactivé');
       fetchPlans();
     } catch (error) {
       toast.error('Erreur lors de la suppression');
@@ -92,7 +95,14 @@ export const Subscriptions: React.FC = () => {
 
   const resetForm = () => {
     setEditingPlan(null);
-    setForm({ name: '', duration_days: 30, price: 0, currency: 'XAF', features: '' });
+    setForm({ 
+      id: '', 
+      name: '', 
+      duration_days: 30, 
+      prices: { EUR: 300, USD: 350, XAF: 2000 }, 
+      features: '',
+      popular: false,
+    });
   };
 
   const openCreateModal = () => {
@@ -100,8 +110,19 @@ export const Subscriptions: React.FC = () => {
     setShowModal(true);
   };
 
-  const formatPrice = (price: number, currency: string) => {
-    return new Intl.NumberFormat('fr-FR').format(price) + ' ' + currency;
+  const formatPrice = (amount: number, currency: string) => {
+    if (currency === 'XAF') {
+      return new Intl.NumberFormat('fr-FR').format(amount) + ' XAF';
+    }
+    return (amount / 100).toFixed(2) + ' ' + currency;
+  };
+
+  const updatePrice = (currency: string, value: string) => {
+    const numValue = parseInt(value) || 0;
+    setForm({
+      ...form,
+      prices: { ...form.prices, [currency]: numValue }
+    });
   };
 
   if (loading) {
@@ -117,7 +138,9 @@ export const Subscriptions: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-[var(--text)]">Plans d'abonnement</h1>
-          <p className="text-[var(--text-muted)] mt-1">{plans.length} plans disponibles</p>
+          <p className="text-[var(--text-muted)] mt-1">
+            {plans.length} plans disponibles - Paiements via Stripe
+          </p>
         </div>
         <button
           onClick={openCreateModal}
@@ -130,14 +153,14 @@ export const Subscriptions: React.FC = () => {
 
       {/* Plans Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {plans.map((plan, index) => (
+        {plans.map((plan) => (
           <div
             key={plan.id}
             className={`bg-[var(--surface)] rounded-2xl p-6 border-2 ${
-              index === 1 ? 'border-[var(--primary)]' : 'border-transparent'
+              plan.popular ? 'border-[var(--primary)]' : 'border-transparent'
             }`}
           >
-            {index === 1 && (
+            {plan.popular && (
               <div className="text-center mb-4">
                 <span className="px-3 py-1 bg-[var(--primary)] text-white text-xs font-bold rounded-full">
                   POPULAIRE
@@ -148,10 +171,17 @@ export const Subscriptions: React.FC = () => {
             <div className="text-center mb-6">
               <CreditCard size={32} className="mx-auto text-[var(--primary)] mb-3" />
               <h3 className="text-xl font-bold text-[var(--text)]">{plan.name}</h3>
-              <p className="text-3xl font-bold text-[var(--primary)] mt-2">
-                {formatPrice(plan.price, plan.currency)}
-              </p>
-              <p className="text-sm text-[var(--text-muted)]">
+              <p className="text-sm text-[var(--text-muted)] mb-2">ID: {plan.id}</p>
+              
+              <div className="space-y-1 mt-3">
+                {CURRENCIES.map(cur => (
+                  <p key={cur} className={`text-lg ${cur === 'EUR' ? 'font-bold text-[var(--primary)]' : 'text-[var(--text-secondary)]'}`}>
+                    {formatPrice(plan.prices?.[cur] || 0, cur)}
+                  </p>
+                ))}
+              </div>
+              
+              <p className="text-sm text-[var(--text-muted)] mt-2">
                 {plan.duration_days} jours
               </p>
             </div>
@@ -186,8 +216,8 @@ export const Subscriptions: React.FC = () => {
 
       {/* Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-          <div className="bg-[var(--surface)] rounded-2xl p-6 w-full max-w-md">
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 overflow-y-auto">
+          <div className="bg-[var(--surface)] rounded-2xl p-6 w-full max-w-lg my-8">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-xl font-bold text-[var(--text)]">
                 {editingPlan ? 'Modifier le plan' : 'Nouveau plan'}
@@ -201,46 +231,31 @@ export const Subscriptions: React.FC = () => {
             </div>
 
             <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
-                  Nom du plan *
-                </label>
-                <input
-                  type="text"
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="Ex: 1 Mois, Premium..."
-                  className="w-full px-4 py-3 bg-[var(--surface-light)] border border-[var(--border)] rounded-xl text-[var(--text)] focus:outline-none focus:border-[var(--primary)]"
-                />
-              </div>
-
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
-                    Prix *
+                    ID unique *
                   </label>
                   <input
-                    type="number"
-                    min="0"
-                    value={form.price}
-                    onChange={(e) => setForm({ ...form, price: parseInt(e.target.value) || 0 })}
-                    className="w-full px-4 py-3 bg-[var(--surface-light)] border border-[var(--border)] rounded-xl text-[var(--text)] focus:outline-none focus:border-[var(--primary)]"
+                    type="text"
+                    value={form.id}
+                    onChange={(e) => setForm({ ...form, id: e.target.value.toLowerCase().replace(/\s/g, '_') })}
+                    placeholder="plan_1_month"
+                    disabled={!!editingPlan}
+                    className="w-full px-4 py-3 bg-[var(--surface-light)] border border-[var(--border)] rounded-xl text-[var(--text)] focus:outline-none focus:border-[var(--primary)] disabled:opacity-50"
                   />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
-                    Devise
+                    Nom affiché *
                   </label>
-                  <select
-                    value={form.currency}
-                    onChange={(e) => setForm({ ...form, currency: e.target.value })}
+                  <input
+                    type="text"
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    placeholder="1 Mois"
                     className="w-full px-4 py-3 bg-[var(--surface-light)] border border-[var(--border)] rounded-xl text-[var(--text)] focus:outline-none focus:border-[var(--primary)]"
-                    style={{ color: 'white' }}
-                  >
-                    <option value="XAF" style={{ backgroundColor: '#1F2A48' }}>XAF (FCFA)</option>
-                    <option value="EUR" style={{ backgroundColor: '#1F2A48' }}>EUR (€)</option>
-                    <option value="USD" style={{ backgroundColor: '#1F2A48' }}>USD ($)</option>
-                  </select>
+                  />
                 </div>
               </div>
 
@@ -257,6 +272,32 @@ export const Subscriptions: React.FC = () => {
                 />
               </div>
 
+              {/* Multi-currency prices */}
+              <div>
+                <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
+                  <DollarSign size={16} className="inline mr-1" />
+                  Prix par devise (en centimes pour EUR/USD)
+                </label>
+                <div className="grid grid-cols-3 gap-3">
+                  {CURRENCIES.map(cur => (
+                    <div key={cur}>
+                      <label className="block text-xs text-[var(--text-muted)] mb-1">{cur}</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={form.prices[cur as keyof typeof form.prices] || 0}
+                        onChange={(e) => updatePrice(cur, e.target.value)}
+                        placeholder={cur === 'XAF' ? '2000' : '300'}
+                        className="w-full px-3 py-2 bg-[var(--surface-light)] border border-[var(--border)] rounded-lg text-[var(--text)] focus:outline-none focus:border-[var(--primary)]"
+                      />
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-[var(--text-muted)] mt-1">
+                  EUR/USD: 300 = 3.00€/$ | XAF: valeur directe
+                </p>
+              </div>
+
               <div>
                 <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
                   Avantages (un par ligne)
@@ -264,11 +305,21 @@ export const Subscriptions: React.FC = () => {
                 <textarea
                   value={form.features}
                   onChange={(e) => setForm({ ...form, features: e.target.value })}
-                  placeholder="Accès illimité\nSans publicité\nAccès anticipé"
+                  placeholder="Accès illimité&#10;Sans publicité&#10;Accès anticipé"
                   rows={4}
                   className="w-full px-4 py-3 bg-[var(--surface-light)] border border-[var(--border)] rounded-xl text-[var(--text)] focus:outline-none focus:border-[var(--primary)] resize-none"
                 />
               </div>
+
+              <label className="flex items-center gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.popular}
+                  onChange={(e) => setForm({ ...form, popular: e.target.checked })}
+                  className="w-5 h-5 rounded border-[var(--border)] text-[var(--primary)]"
+                />
+                <span className="text-[var(--text)]">Marquer comme "Populaire"</span>
+              </label>
             </div>
 
             <div className="flex gap-3 mt-6">

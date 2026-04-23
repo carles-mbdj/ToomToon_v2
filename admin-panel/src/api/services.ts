@@ -58,10 +58,14 @@ export const genresApi = {
 
 // Subscriptions
 export const subscriptionsApi = {
-  getPlans: () => api.get('/subscriptions/plans'),
-  createPlan: (data: any) => api.post('/admin/subscriptions/plans', data),
-  updatePlan: (id: string, data: any) => api.put(`/admin/subscriptions/plans/${id}`, data),
-  deletePlan: (id: string) => api.delete(`/admin/subscriptions/plans/${id}`),
+  getPlans: () => api.get('/admin/subscription-plans'),
+  createPlan: (data: any) => api.post('/admin/subscription-plans', data),
+  updatePlan: (id: string, data: any) => api.put(`/admin/subscription-plans/${id}`, data),
+  deletePlan: (id: string) => api.delete(`/admin/subscription-plans/${id}`),
+  // Payments
+  getPayments: (params?: any) => api.get('/admin/payments', { params }),
+  refundPayment: (paymentIntentId: string, amount?: number) => 
+    api.post(`/payments/${paymentIntentId}/refund`, { amount }),
 };
 
 // Stats

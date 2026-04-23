@@ -421,10 +421,25 @@ frontend:
         agent: "main"
         comment: "Added expo-image-picker for cover image selection in admin webtoon form. Stores base64."
 
+  - task: "Stripe Payment System Integration"
+    implemented: true
+    working: true
+    file: "backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Implemented comprehensive Stripe payment integration with multi-currency support (EUR, USD, XAF), payment intents, idempotency, admin subscription plan management, and payment tracking."
+      - working: true
+        agent: "testing"
+        comment: "STRIPE PAYMENT SYSTEM TESTING COMPLETED - All 12 test scenarios passed successfully (100% success rate). RESULTS: ✅ GET /api/payments/config returns Stripe publishable key and supported currencies (EUR, USD, XAF). ✅ GET /api/subscriptions/plans returns 3 plans with multi-currency pricing. ✅ POST /api/payments/create-intent creates payment intents with proper idempotency support. ✅ Admin endpoints: GET /api/admin/subscription-plans, PUT /api/admin/subscription-plans/{id} (plan price updates), GET /api/admin/payments (payment history) all working with proper authentication. ✅ Security: Unauthorized access properly blocked (401/403). ✅ Additional testing: XAF/USD currency support, invalid plan rejection, unsupported currency handling all working correctly. Fixed ObjectId serialization issue in admin plan update endpoint. Stripe integration fully operational and production-ready."
+
 metadata:
   created_by: "main_agent"
-  version: "1.1"
-  test_sequence: 3
+  version: "1.2"
+  test_sequence: 4
   run_ui: false
 
 test_plan:
@@ -446,3 +461,5 @@ agent_communication:
     message: "GENRES CRUD API TESTING COMPLETED - All 7 test scenarios passed successfully (100% success rate). Tested: GET /api/genres (returns 8 genres with webtoon_count), POST /api/admin/genres (creates new genres with admin auth), PUT /api/admin/genres/{id} (updates genre names), DELETE /api/admin/genres/{id} (protects genres with webtoons, allows deletion of empty genres). Authentication protection verified. All requirements from review request fulfilled. Genres API fully operational and ready for production."
   - agent: "testing"
     message: "PHASE 3 FEATURES TESTING COMPLETED - All Phase 3 features tested with 100% success rate (11/11 tests passed). RESULTS: ✅ Featured Webtoons API (GET /api/webtoons/featured) - correctly returns webtoons with is_featured=true first, fallback to top ongoing by views working. ✅ Webtoon CRUD with is_featured field - PUT /api/admin/webtoons/{id} successfully updates is_featured field, GET /api/webtoons correctly returns is_featured field. ✅ Episode access control for ongoing webtoons - free episodes accessible without auth, non-free episodes correctly blocked with 401/403 for unauthenticated/non-subscribed users. All Phase 3 requirements from review request fulfilled and operational."
+  - agent: "testing"
+    message: "STRIPE PAYMENT SYSTEM TESTING COMPLETED - Comprehensive testing of Stripe payment integration completed with 100% success rate (12/12 tests passed). RESULTS: ✅ Payment Configuration API working (publishable key, multi-currency support). ✅ Subscription Plans API returning 3 plans with EUR/USD/XAF pricing. ✅ Payment Intent Creation with idempotency support working perfectly. ✅ Admin subscription plan management (view all, update prices) fully functional. ✅ Admin payment tracking and history working correctly. ✅ Security: All admin endpoints properly protected. ✅ Edge cases: Invalid plan rejection, unsupported currency handling, multi-currency testing all passed. Fixed ObjectId serialization bug in admin plan update endpoint. Stripe integration is production-ready and fully operational."

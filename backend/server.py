@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Header
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -9,12 +9,14 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, EmailStr
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 import uuid
 from datetime import datetime, timedelta
 import hashlib
 import jwt
 import secrets
+import stripe
+import hmac
 
 ROOT_DIR = Path(__file__).parent
 ADMIN_DIR = ROOT_DIR.parent / 'admin-panel' / 'dist'
@@ -32,6 +34,14 @@ JWT_ALGORITHM = "HS256"
 # Admin credentials (in production, use environment variables)
 ADMIN_EMAIL = os.environ.get('ADMIN_EMAIL', 'admin@toomtoon.com')
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', 'admin123')
+
+# Stripe Configuration
+STRIPE_PUBLISHABLE_KEY = os.environ.get('STRIPE_PUBLISHABLE_KEY', '')
+STRIPE_SECRET_KEY = os.environ.get('STRIPE_SECRET_KEY', '')
+STRIPE_WEBHOOK_SECRET = os.environ.get('STRIPE_WEBHOOK_SECRET', '')
+
+# Initialize Stripe
+stripe.api_key = STRIPE_SECRET_KEY
 
 # Create the main app without a prefix
 app = FastAPI(title="ToomToon API")
@@ -736,55 +746,593 @@ async def delete_genre(
     await db.genres.delete_one({"id": genre_id})
     return {"success": True}
 
-# ==================== SUBSCRIPTION ROUTES (MOCK) ====================
+# ==================== SUBSCRIPTION PLANS (Database Backed) ====================
 
-SUBSCRIPTION_PLANS = {
-    "1_month": {"price": 3.0, "days": 30, "label": "1 Mois"},
-    "3_months": {"price": 6.0, "days": 90, "label": "3 Mois"},
-    "6_months": {"price": 9.0, "days": 180, "label": "6 Mois"},
-    "12_months": {"price": 12.0, "days": 365, "label": "12 Mois"}
-}
+# Default subscription plans (stored in database for admin modification)
+DEFAULT_SUBSCRIPTION_PLANS = [
+    {
+        "id": "plan_1_month",
+        "name": "1 Mois",
+        "duration_days": 30,
+        "prices": {
+            "EUR": 300,   # 3.00 EUR in cents
+            "USD": 350,   # 3.50 USD in cents  
+            "XAF": 2000   # 2000 XAF (no cents)
+        },
+        "features": ["Accès illimité", "Lecture hors-ligne", "Sans publicité"],
+        "popular": False,
+        "active": True
+    },
+    {
+        "id": "plan_3_months",
+        "name": "3 Mois",
+        "duration_days": 90,
+        "prices": {
+            "EUR": 600,   # 6.00 EUR
+            "USD": 700,   # 7.00 USD
+            "XAF": 4000   # 4000 XAF
+        },
+        "features": ["Accès illimité", "Lecture hors-ligne", "Sans publicité", "Économisez 33%"],
+        "popular": True,
+        "active": True
+    },
+    {
+        "id": "plan_12_months",
+        "name": "12 Mois",
+        "duration_days": 365,
+        "prices": {
+            "EUR": 1200,  # 12.00 EUR
+            "USD": 1400,  # 14.00 USD
+            "XAF": 8000   # 8000 XAF
+        },
+        "features": ["Accès illimité", "Lecture hors-ligne", "Sans publicité", "Économisez 66%", "Accès anticipé"],
+        "popular": False,
+        "active": True
+    }
+]
+
+# ==================== PAYMENT MODELS ====================
+
+class PaymentIntentCreate(BaseModel):
+    plan_id: str
+    currency: str = "EUR"  # EUR, USD, XAF
+    payment_method_id: Optional[str] = None
+
+class PaymentIntentResponse(BaseModel):
+    client_secret: str
+    payment_intent_id: str
+    amount: int
+    currency: str
+    status: str
+
+class Payment(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    plan_id: str
+    stripe_payment_intent_id: str
+    amount: int  # In cents
+    currency: str
+    status: str  # pending, succeeded, failed, refunded
+    idempotency_key: str
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    metadata: dict = {}
+
+class SubscriptionPlanUpdate(BaseModel):
+    name: Optional[str] = None
+    duration_days: Optional[int] = None
+    prices: Optional[Dict[str, int]] = None
+    features: Optional[List[str]] = None
+    popular: Optional[bool] = None
+    active: Optional[bool] = None
+
+class SubscriptionPlanCreate(BaseModel):
+    id: str
+    name: str
+    duration_days: int
+    prices: Dict[str, int]
+    features: List[str] = []
+    popular: bool = False
+    active: bool = True
+
+# ==================== PAYMENT HELPER FUNCTIONS ====================
+
+async def get_subscription_plans_from_db():
+    """Get subscription plans from database, seed if empty"""
+    plans = await db.subscription_plans.find({"active": True}).to_list(20)
+    if not plans:
+        # Seed default plans
+        for plan in DEFAULT_SUBSCRIPTION_PLANS:
+            await db.subscription_plans.insert_one(plan)
+        plans = await db.subscription_plans.find({"active": True}).to_list(20)
+    return plans
+
+async def get_plan_by_id(plan_id: str):
+    """Get a specific subscription plan"""
+    plan = await db.subscription_plans.find_one({"id": plan_id})
+    return plan
+
+def format_price(amount_cents: int, currency: str) -> str:
+    """Format price for display"""
+    if currency == "XAF":
+        return f"{amount_cents} XAF"
+    return f"{amount_cents / 100:.2f} {currency}"
+
+# ==================== SUBSCRIPTION PLAN ROUTES ====================
 
 @api_router.get("/subscriptions/plans")
 async def get_subscription_plans():
-    return SUBSCRIPTION_PLANS
+    """Get all active subscription plans"""
+    plans = await get_subscription_plans_from_db()
+    return [{
+        "id": p["id"],
+        "name": p["name"],
+        "duration_days": p["duration_days"],
+        "prices": p["prices"],
+        "features": p.get("features", []),
+        "popular": p.get("popular", False)
+    } for p in plans]
 
+@api_router.get("/subscriptions/plans/{plan_id}")
+async def get_subscription_plan(plan_id: str):
+    """Get a specific subscription plan"""
+    plan = await get_plan_by_id(plan_id)
+    if not plan:
+        raise HTTPException(status_code=404, detail="Plan non trouvé")
+    return plan
+
+# ==================== STRIPE PAYMENT ROUTES ====================
+
+@api_router.get("/payments/config")
+async def get_payment_config():
+    """Get Stripe publishable key for frontend"""
+    return {
+        "publishable_key": STRIPE_PUBLISHABLE_KEY,
+        "supported_currencies": ["EUR", "USD", "XAF"],
+        "apple_pay_enabled": True,
+        "google_pay_enabled": True
+    }
+
+@api_router.post("/payments/create-intent")
+async def create_payment_intent(
+    data: PaymentIntentCreate,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key")
+):
+    """Create a Stripe PaymentIntent for subscription purchase"""
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Non authentifié")
+    
+    # Generate idempotency key if not provided
+    if not idempotency_key:
+        idempotency_key = str(uuid.uuid4())
+    
+    # Check for existing payment with same idempotency key
+    existing_payment = await db.payments.find_one({"idempotency_key": idempotency_key})
+    if existing_payment:
+        # Return existing payment intent
+        return {
+            "client_secret": existing_payment.get("stripe_client_secret"),
+            "payment_intent_id": existing_payment.get("stripe_payment_intent_id"),
+            "amount": existing_payment.get("amount"),
+            "currency": existing_payment.get("currency"),
+            "status": existing_payment.get("status")
+        }
+    
+    # Get plan
+    plan = await get_plan_by_id(data.plan_id)
+    if not plan:
+        raise HTTPException(status_code=400, detail="Plan invalide")
+    
+    # Validate currency
+    currency = data.currency.upper()
+    if currency not in plan["prices"]:
+        raise HTTPException(status_code=400, detail=f"Devise {currency} non supportée pour ce plan")
+    
+    amount = plan["prices"][currency]
+    
+    try:
+        # Create Stripe PaymentIntent
+        payment_intent = stripe.PaymentIntent.create(
+            amount=amount,
+            currency=currency.lower(),
+            automatic_payment_methods={"enabled": True},
+            metadata={
+                "user_id": current_user.id,
+                "plan_id": data.plan_id,
+                "idempotency_key": idempotency_key
+            },
+            idempotency_key=idempotency_key
+        )
+        
+        # Store payment record
+        payment = Payment(
+            user_id=current_user.id,
+            plan_id=data.plan_id,
+            stripe_payment_intent_id=payment_intent.id,
+            amount=amount,
+            currency=currency,
+            status="pending",
+            idempotency_key=idempotency_key,
+            metadata={"stripe_client_secret": payment_intent.client_secret}
+        )
+        
+        payment_dict = payment.dict()
+        payment_dict["stripe_client_secret"] = payment_intent.client_secret
+        await db.payments.insert_one(payment_dict)
+        
+        return {
+            "client_secret": payment_intent.client_secret,
+            "payment_intent_id": payment_intent.id,
+            "amount": amount,
+            "currency": currency,
+            "status": "pending"
+        }
+        
+    except stripe.error.StripeError as e:
+        logger.error(f"Stripe error: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"Erreur de paiement: {str(e)}")
+
+@api_router.get("/payments/{payment_id}")
+async def get_payment_status(
+    payment_id: str,
+    current_user: User = Depends(get_current_user)
+):
+    """Get payment status"""
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Non authentifié")
+    
+    payment = await db.payments.find_one({
+        "$or": [
+            {"id": payment_id},
+            {"stripe_payment_intent_id": payment_id}
+        ],
+        "user_id": current_user.id
+    })
+    
+    if not payment:
+        raise HTTPException(status_code=404, detail="Paiement non trouvé")
+    
+    return {
+        "id": payment["id"],
+        "status": payment["status"],
+        "amount": payment["amount"],
+        "currency": payment["currency"],
+        "plan_id": payment["plan_id"],
+        "created_at": payment["created_at"].isoformat() if payment.get("created_at") else None
+    }
+
+@api_router.post("/payments/{payment_id}/confirm")
+async def confirm_payment(
+    payment_id: str,
+    current_user: User = Depends(get_current_user)
+):
+    """Confirm payment and activate subscription (called after successful Stripe payment)"""
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Non authentifié")
+    
+    payment = await db.payments.find_one({
+        "stripe_payment_intent_id": payment_id,
+        "user_id": current_user.id
+    })
+    
+    if not payment:
+        raise HTTPException(status_code=404, detail="Paiement non trouvé")
+    
+    if payment["status"] == "succeeded":
+        return {"success": True, "message": "Paiement déjà confirmé"}
+    
+    try:
+        # Verify payment with Stripe
+        intent = stripe.PaymentIntent.retrieve(payment_id)
+        
+        if intent.status == "succeeded":
+            # Get plan details
+            plan = await get_plan_by_id(payment["plan_id"])
+            if not plan:
+                raise HTTPException(status_code=400, detail="Plan non trouvé")
+            
+            # Calculate subscription end date
+            end_date = datetime.utcnow() + timedelta(days=plan["duration_days"])
+            
+            # Update payment status
+            await db.payments.update_one(
+                {"id": payment["id"]},
+                {"$set": {"status": "succeeded", "updated_at": datetime.utcnow()}}
+            )
+            
+            # Create subscription record
+            subscription = Subscription(
+                user_id=current_user.id,
+                plan=payment["plan_id"],
+                price=payment["amount"] / 100 if payment["currency"] != "XAF" else payment["amount"],
+                end_date=end_date,
+                status="active"
+            )
+            await db.subscriptions.insert_one(subscription.dict())
+            
+            # Update user subscription
+            await db.users.update_one(
+                {"id": current_user.id},
+                {"$set": {
+                    "subscription_type": payment["plan_id"],
+                    "subscription_end": end_date
+                }}
+            )
+            
+            return {
+                "success": True,
+                "message": f"Abonnement {plan['name']} activé avec succès!",
+                "subscription_end": end_date.isoformat()
+            }
+        else:
+            return {
+                "success": False,
+                "status": intent.status,
+                "message": "Le paiement n'est pas encore confirmé"
+            }
+            
+    except stripe.error.StripeError as e:
+        logger.error(f"Stripe verification error: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"Erreur de vérification: {str(e)}")
+
+@api_router.post("/payments/{payment_id}/refund")
+async def refund_payment(
+    payment_id: str,
+    amount: Optional[int] = None,  # Optional partial refund amount in cents
+    admin: User = Depends(require_admin)
+):
+    """Refund a payment (admin only)"""
+    payment = await db.payments.find_one({"stripe_payment_intent_id": payment_id})
+    
+    if not payment:
+        raise HTTPException(status_code=404, detail="Paiement non trouvé")
+    
+    if payment["status"] != "succeeded":
+        raise HTTPException(status_code=400, detail="Seuls les paiements réussis peuvent être remboursés")
+    
+    try:
+        refund_params = {"payment_intent": payment_id}
+        if amount:
+            refund_params["amount"] = amount
+        
+        refund = stripe.Refund.create(**refund_params)
+        
+        # Update payment status
+        new_status = "refunded" if not amount or amount >= payment["amount"] else "partially_refunded"
+        await db.payments.update_one(
+            {"stripe_payment_intent_id": payment_id},
+            {"$set": {"status": new_status, "updated_at": datetime.utcnow()}}
+        )
+        
+        # If full refund, cancel subscription
+        if new_status == "refunded":
+            await db.users.update_one(
+                {"id": payment["user_id"]},
+                {"$set": {"subscription_type": None, "subscription_end": None}}
+            )
+        
+        return {
+            "success": True,
+            "refund_id": refund.id,
+            "amount": refund.amount,
+            "status": new_status
+        }
+        
+    except stripe.error.StripeError as e:
+        logger.error(f"Stripe refund error: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"Erreur de remboursement: {str(e)}")
+
+# ==================== STRIPE WEBHOOK ====================
+
+@api_router.post("/webhooks/stripe")
+async def stripe_webhook(request: Request):
+    """Handle Stripe webhook events"""
+    payload = await request.body()
+    sig_header = request.headers.get("stripe-signature")
+    
+    # If webhook secret is configured, verify signature
+    if STRIPE_WEBHOOK_SECRET:
+        try:
+            event = stripe.Webhook.construct_event(
+                payload, sig_header, STRIPE_WEBHOOK_SECRET
+            )
+        except ValueError as e:
+            logger.error(f"Invalid payload: {e}")
+            raise HTTPException(status_code=400, detail="Invalid payload")
+        except stripe.error.SignatureVerificationError as e:
+            logger.error(f"Invalid signature: {e}")
+            raise HTTPException(status_code=400, detail="Invalid signature")
+    else:
+        # No webhook secret - parse payload directly (development mode)
+        import json
+        event = json.loads(payload)
+    
+    event_type = event.get("type") if isinstance(event, dict) else event.type
+    
+    # Log event
+    logger.info(f"Stripe webhook received: {event_type}")
+    
+    # Handle specific events
+    if event_type == "payment_intent.succeeded":
+        data = event.get("data", {}).get("object", {}) if isinstance(event, dict) else event.data.object
+        payment_intent_id = data.get("id") if isinstance(data, dict) else data.id
+        
+        # Update payment status
+        payment = await db.payments.find_one({"stripe_payment_intent_id": payment_intent_id})
+        if payment and payment["status"] != "succeeded":
+            # Get plan details
+            plan = await get_plan_by_id(payment["plan_id"])
+            if plan:
+                end_date = datetime.utcnow() + timedelta(days=plan["duration_days"])
+                
+                # Update payment
+                await db.payments.update_one(
+                    {"stripe_payment_intent_id": payment_intent_id},
+                    {"$set": {"status": "succeeded", "updated_at": datetime.utcnow()}}
+                )
+                
+                # Create subscription
+                subscription = Subscription(
+                    user_id=payment["user_id"],
+                    plan=payment["plan_id"],
+                    price=payment["amount"] / 100 if payment["currency"] != "XAF" else payment["amount"],
+                    end_date=end_date,
+                    status="active"
+                )
+                await db.subscriptions.insert_one(subscription.dict())
+                
+                # Update user
+                await db.users.update_one(
+                    {"id": payment["user_id"]},
+                    {"$set": {
+                        "subscription_type": payment["plan_id"],
+                        "subscription_end": end_date
+                    }}
+                )
+                
+                logger.info(f"Subscription activated for user {payment['user_id']}")
+    
+    elif event_type == "payment_intent.payment_failed":
+        data = event.get("data", {}).get("object", {}) if isinstance(event, dict) else event.data.object
+        payment_intent_id = data.get("id") if isinstance(data, dict) else data.id
+        
+        await db.payments.update_one(
+            {"stripe_payment_intent_id": payment_intent_id},
+            {"$set": {"status": "failed", "updated_at": datetime.utcnow()}}
+        )
+        logger.info(f"Payment failed: {payment_intent_id}")
+    
+    return {"received": True}
+
+# ==================== ADMIN SUBSCRIPTION PLAN MANAGEMENT ====================
+
+@api_router.get("/admin/subscription-plans")
+async def admin_get_all_plans(admin: User = Depends(require_admin)):
+    """Get all subscription plans including inactive (admin only)"""
+    plans = await db.subscription_plans.find().to_list(50)
+    return [{
+        "id": p["id"],
+        "name": p["name"],
+        "duration_days": p["duration_days"],
+        "prices": p["prices"],
+        "features": p.get("features", []),
+        "popular": p.get("popular", False),
+        "active": p.get("active", True)
+    } for p in plans]
+
+@api_router.post("/admin/subscription-plans")
+async def admin_create_plan(
+    plan_data: SubscriptionPlanCreate,
+    admin: User = Depends(require_admin)
+):
+    """Create a new subscription plan (admin only)"""
+    existing = await db.subscription_plans.find_one({"id": plan_data.id})
+    if existing:
+        raise HTTPException(status_code=400, detail="Un plan avec cet ID existe déjà")
+    
+    await db.subscription_plans.insert_one(plan_data.dict())
+    return plan_data.dict()
+
+@api_router.put("/admin/subscription-plans/{plan_id}")
+async def admin_update_plan(
+    plan_id: str,
+    plan_data: SubscriptionPlanUpdate,
+    admin: User = Depends(require_admin)
+):
+    """Update a subscription plan (admin only)"""
+    plan = await db.subscription_plans.find_one({"id": plan_id})
+    if not plan:
+        raise HTTPException(status_code=404, detail="Plan non trouvé")
+    
+    update_dict = {k: v for k, v in plan_data.dict().items() if v is not None}
+    
+    if update_dict:
+        await db.subscription_plans.update_one({"id": plan_id}, {"$set": update_dict})
+    
+    updated_plan = await db.subscription_plans.find_one({"id": plan_id})
+    return {
+        "id": updated_plan["id"],
+        "name": updated_plan["name"],
+        "duration_days": updated_plan["duration_days"],
+        "prices": updated_plan["prices"],
+        "features": updated_plan.get("features", []),
+        "popular": updated_plan.get("popular", False),
+        "active": updated_plan.get("active", True)
+    }
+
+@api_router.delete("/admin/subscription-plans/{plan_id}")
+async def admin_delete_plan(
+    plan_id: str,
+    admin: User = Depends(require_admin)
+):
+    """Deactivate a subscription plan (admin only)"""
+    result = await db.subscription_plans.update_one(
+        {"id": plan_id},
+        {"$set": {"active": False}}
+    )
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Plan non trouvé")
+    return {"success": True}
+
+@api_router.get("/admin/payments")
+async def admin_get_payments(
+    skip: int = 0,
+    limit: int = 50,
+    status: Optional[str] = None,
+    admin: User = Depends(require_admin)
+):
+    """Get all payments (admin only)"""
+    query = {}
+    if status:
+        query["status"] = status
+    
+    total = await db.payments.count_documents(query)
+    payments = await db.payments.find(query).skip(skip).limit(limit).sort("created_at", -1).to_list(limit)
+    
+    result = []
+    for p in payments:
+        user = await db.users.find_one({"id": p["user_id"]})
+        plan = await get_plan_by_id(p["plan_id"])
+        result.append({
+            "id": p["id"],
+            "user_email": user["email"] if user else "Unknown",
+            "user_name": user["username"] if user else "Unknown",
+            "plan_name": plan["name"] if plan else p["plan_id"],
+            "amount": p["amount"],
+            "currency": p["currency"],
+            "status": p["status"],
+            "stripe_payment_intent_id": p["stripe_payment_intent_id"],
+            "created_at": p["created_at"].isoformat() if p.get("created_at") else None
+        })
+    
+    return {"total": total, "payments": result}
+
+# Legacy subscribe endpoint (keep for backward compatibility but redirect to payment flow)
 @api_router.post("/subscriptions/subscribe")
 async def subscribe(
     sub_data: SubscriptionCreate,
     current_user: User = Depends(get_current_user)
 ):
+    """Legacy subscription endpoint - now requires payment"""
     if not current_user:
         raise HTTPException(status_code=401, detail="Non authentifié")
     
-    if sub_data.plan not in SUBSCRIPTION_PLANS:
-        raise HTTPException(status_code=400, detail="Plan invalide")
+    # Get plan from database
+    plan = await get_plan_by_id(f"plan_{sub_data.plan}")
+    if not plan:
+        # Try old format
+        plan = await get_plan_by_id(sub_data.plan)
     
-    plan = SUBSCRIPTION_PLANS[sub_data.plan]
-    end_date = datetime.utcnow() + timedelta(days=plan["days"])
-    
-    subscription = Subscription(
-        user_id=current_user.id,
-        plan=sub_data.plan,
-        price=plan["price"],
-        end_date=end_date
-    )
-    
-    await db.subscriptions.insert_one(subscription.dict())
-    
-    # Update user subscription
-    await db.users.update_one(
-        {"id": current_user.id},
-        {"$set": {
-            "subscription_type": sub_data.plan,
-            "subscription_end": end_date
-        }}
-    )
+    if not plan:
+        raise HTTPException(status_code=400, detail="Plan invalide - utilisez le nouveau système de paiement")
     
     return {
-        "success": True,
-        "message": f"Abonnement {plan['label']} activé avec succès!",
-        "subscription": subscription.dict()
+        "success": False,
+        "message": "Veuillez utiliser le système de paiement Stripe",
+        "redirect": "/payment",
+        "plan_id": plan["id"]
     }
 
 # ==================== READING HISTORY ====================

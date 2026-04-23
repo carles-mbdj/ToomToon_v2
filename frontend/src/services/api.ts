@@ -85,6 +85,36 @@ export const subscriptionApi = {
   subscribe: (plan: string) => api.post('/subscriptions/subscribe', { plan }),
 };
 
+// Payment API (Stripe)
+export const paymentApi = {
+  // Get Stripe config (publishable key)
+  getConfig: () => api.get('/payments/config'),
+  
+  // Create payment intent
+  createPaymentIntent: (plan_id: string, currency: string = 'EUR') =>
+    api.post('/payments/create-intent', { plan_id, currency }, {
+      headers: {
+        'Idempotency-Key': generateUUID(),
+      },
+    }),
+  
+  // Get payment status
+  getPaymentStatus: (paymentId: string) => api.get(`/payments/${paymentId}`),
+  
+  // Confirm payment (after Stripe success)
+  confirmPayment: (paymentIntentId: string) =>
+    api.post(`/payments/${paymentIntentId}/confirm`),
+};
+
+// Helper: Generate UUID for idempotency
+function generateUUID(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    const r = Math.random() * 16 | 0;
+    const v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
+
 // History API
 export const historyApi = {
   save: (webtoonId: string, episodeId: string, page: number) =>
@@ -156,6 +186,18 @@ export const adminApi = {
   // Subscriptions
   getSubscriptions: (params?: { skip?: number; limit?: number; status?: string }) =>
     api.get('/admin/subscriptions', { params }),
+  
+  // Subscription Plans Management
+  getSubscriptionPlans: () => api.get('/admin/subscription-plans'),
+  createSubscriptionPlan: (data: any) => api.post('/admin/subscription-plans', data),
+  updateSubscriptionPlan: (id: string, data: any) => api.put(`/admin/subscription-plans/${id}`, data),
+  deleteSubscriptionPlan: (id: string) => api.delete(`/admin/subscription-plans/${id}`),
+  
+  // Payments
+  getPayments: (params?: { skip?: number; limit?: number; status?: string }) =>
+    api.get('/admin/payments', { params }),
+  refundPayment: (paymentIntentId: string, amount?: number) =>
+    api.post(`/payments/${paymentIntentId}/refund`, { amount }),
 };
 
 // Seed API

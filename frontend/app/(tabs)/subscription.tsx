@@ -14,21 +14,15 @@ import { Header } from '../../src/components/Header';
 import { LoadingSpinner } from '../../src/components/LoadingSpinner';
 import { subscriptionApi } from '../../src/services/api';
 import { useAuthStore } from '../../src/store/authStore';
-
-const PLAN_ICONS = {
-  '1_month': 'calendar-outline',
-  '3_months': 'calendar',
-  '6_months': 'star-outline',
-  '12_months': 'star',
-};
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function SubscriptionScreen() {
   const router = useRouter();
-  const { isAuthenticated, user, checkAuth } = useAuthStore();
-  const [plans, setPlans] = useState<any>({});
+  const insets = useSafeAreaInsets();
+  const { isAuthenticated, user } = useAuthStore();
+  const [plans, setPlans] = useState<any[]>([]);
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [subscribing, setSubscribing] = useState(false);
 
   useEffect(() => {
     fetchPlans();
@@ -37,7 +31,22 @@ export default function SubscriptionScreen() {
   const fetchPlans = async () => {
     try {
       const response = await subscriptionApi.getPlans();
-      setPlans(response.data);
+      // Handle both array format (new) and object format (old)
+      const plansData = Array.isArray(response.data) ? response.data : Object.entries(response.data).map(([key, value]: [string, any]) => ({
+        id: key,
+        name: value.label || key,
+        duration_days: value.days || 30,
+        prices: { EUR: value.price * 100 },
+        features: ['Accès illimité', 'Sans publicité'],
+        popular: key === '3_months',
+      }));
+      setPlans(plansData);
+      
+      // Auto-select popular plan
+      const popularPlan = plansData.find((p: any) => p.popular);
+      if (popularPlan) {
+        setSelectedPlan(popularPlan.id);
+      }
     } catch (error) {
       console.log('Error fetching plans:', error);
     } finally {
@@ -45,7 +54,7 @@ export default function SubscriptionScreen() {
     }
   };
 
-  const handleSubscribe = async () => {
+  const handleContinue = () => {
     if (!isAuthenticated) {
       Alert.alert(
         'Connexion requise',
@@ -63,17 +72,8 @@ export default function SubscriptionScreen() {
       return;
     }
 
-    setSubscribing(true);
-    try {
-      const response = await subscriptionApi.subscribe(selectedPlan);
-      Alert.alert('Succès!', response.data.message);
-      await checkAuth();
-    } catch (error: any) {
-      const message = error.response?.data?.detail || 'Erreur lors de l\'abonnement';
-      Alert.alert('Erreur', message);
-    } finally {
-      setSubscribing(false);
-    }
+    // Navigate to payment screen with selected plan
+    router.push(`/payment?planId=${selectedPlan}`);
   };
 
   if (loading) {
@@ -81,11 +81,16 @@ export default function SubscriptionScreen() {
   }
 
   const hasActiveSubscription = user?.subscription_type && user?.subscription_end;
+  const subscriptionEndDate = user?.subscription_end ? new Date(user.subscription_end) : null;
 
   return (
     <View style={styles.container}>
       <Header />
-      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
+      <ScrollView 
+        style={styles.scrollView} 
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
+      >
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.keyIcon}>
@@ -104,11 +109,13 @@ export default function SubscriptionScreen() {
             <View style={styles.statusInfo}>
               <Text style={styles.statusTitle}>Abonnement Actif</Text>
               <Text style={styles.statusText}>
-                Plan: {plans[user.subscription_type]?.label || user.subscription_type}
+                Plan: {user.subscription_type}
               </Text>
-              <Text style={styles.statusText}>
-                Expire le: {new Date(user.subscription_end!).toLocaleDateString('fr-FR')}
-              </Text>
+              {subscriptionEndDate && (
+                <Text style={styles.statusText}>
+                  Expire le: {subscriptionEndDate.toLocaleDateString('fr-FR')}
+                </Text>
+              )}
             </View>
           </View>
         )}
@@ -136,36 +143,36 @@ export default function SubscriptionScreen() {
         {/* Plans */}
         <Text style={styles.plansTitle}>Choisissez votre plan</Text>
         <View style={styles.plansContainer}>
-          {Object.entries(plans).map(([key, plan]: [string, any]) => (
+          {plans.map((plan: any) => (
             <TouchableOpacity
-              key={key}
+              key={plan.id}
               style={[
                 styles.planCard,
-                selectedPlan === key && styles.planCardSelected,
-                key === '12_months' && styles.planCardBest,
+                selectedPlan === plan.id && styles.planCardSelected,
+                plan.popular && styles.planCardBest,
               ]}
-              onPress={() => setSelectedPlan(key)}
+              onPress={() => setSelectedPlan(plan.id)}
             >
-              {key === '12_months' && (
+              {plan.popular && (
                 <View style={styles.bestBadge}>
-                  <Text style={styles.bestBadgeText}>MEILLEUR</Text>
+                  <Text style={styles.bestBadgeText}>POPULAIRE</Text>
                 </View>
               )}
               <View style={styles.planHeader}>
                 <Ionicons
-                  name={PLAN_ICONS[key as keyof typeof PLAN_ICONS] as any}
+                  name={plan.duration_days >= 365 ? 'star' : plan.duration_days >= 90 ? 'calendar' : 'calendar-outline'}
                   size={28}
-                  color={selectedPlan === key ? Colors.primary : Colors.textSecondary}
+                  color={selectedPlan === plan.id ? Colors.primary : Colors.textSecondary}
                 />
-                <Text style={styles.planLabel}>{plan.label}</Text>
+                <Text style={styles.planLabel}>{plan.name}</Text>
               </View>
-              <Text style={styles.planPrice}>{plan.price}€</Text>
-              <Text style={styles.planPriceDetail}>
-                {key === '1_month'
-                  ? 'par mois'
-                  : `${(plan.price / (plan.days / 30)).toFixed(1)}€/mois`}
+              <Text style={styles.planPrice}>
+                {plan.prices?.EUR ? `${(plan.prices.EUR / 100).toFixed(0)}€` : `${plan.price || 0}€`}
               </Text>
-              {selectedPlan === key && (
+              <Text style={styles.planPriceDetail}>
+                {plan.duration_days} jours
+              </Text>
+              {selectedPlan === plan.id && (
                 <View style={styles.checkIcon}>
                   <Ionicons name="checkmark-circle" size={24} color={Colors.primary} />
                 </View>
@@ -174,50 +181,50 @@ export default function SubscriptionScreen() {
           ))}
         </View>
 
-        {/* Subscribe Button */}
-        <TouchableOpacity
-          style={[
-            styles.subscribeButton,
-            (!selectedPlan || subscribing) && styles.subscribeButtonDisabled,
-          ]}
-          onPress={handleSubscribe}
-          disabled={!selectedPlan || subscribing}
-        >
-          {subscribing ? (
-            <LoadingSpinner />
-          ) : (
-            <>
-              <Ionicons name="card" size={24} color={Colors.white} />
-              <Text style={styles.subscribeButtonText}>Valider l'abonnement</Text>
-            </>
-          )}
-        </TouchableOpacity>
-
         {/* Payment Methods */}
         <View style={styles.paymentMethods}>
-          <Text style={styles.paymentTitle}>Moyens de paiement acceptés</Text>
+          <Text style={styles.paymentTitle}>Paiement sécurisé par Stripe</Text>
           <View style={styles.paymentIcons}>
             <View style={styles.paymentIcon}>
               <Ionicons name="card" size={20} color={Colors.textSecondary} />
-              <Text style={styles.paymentText}>CB</Text>
+              <Text style={styles.paymentText}>Carte</Text>
             </View>
             <View style={styles.paymentIcon}>
-              <Ionicons name="logo-paypal" size={20} color={Colors.textSecondary} />
-              <Text style={styles.paymentText}>PayPal</Text>
+              <Ionicons name="logo-apple" size={20} color={Colors.textSecondary} />
+              <Text style={styles.paymentText}>Apple Pay</Text>
             </View>
             <View style={styles.paymentIcon}>
-              <Ionicons name="phone-portrait" size={20} color={Colors.textSecondary} />
-              <Text style={styles.paymentText}>Mobile Money</Text>
+              <Ionicons name="logo-google" size={20} color={Colors.textSecondary} />
+              <Text style={styles.paymentText}>Google Pay</Text>
             </View>
           </View>
         </View>
 
-        <Text style={styles.disclaimer}>
-          * Système de paiement simulé pour le MVP
-        </Text>
-
-        <View style={{ height: 40 }} />
+        {/* Security Info */}
+        <View style={styles.securityInfo}>
+          <Ionicons name="shield-checkmark" size={20} color={Colors.success} />
+          <Text style={styles.securityText}>
+            Vos données sont protégées par chiffrement SSL
+          </Text>
+        </View>
       </ScrollView>
+
+      {/* Bottom Button */}
+      <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 16 }]}>
+        <TouchableOpacity
+          style={[
+            styles.subscribeButton,
+            !selectedPlan && styles.subscribeButtonDisabled,
+          ]}
+          onPress={handleContinue}
+          disabled={!selectedPlan}
+        >
+          <Ionicons name="card" size={24} color={Colors.white} />
+          <Text style={styles.subscribeButtonText}>
+            {hasActiveSubscription ? 'Prolonger mon abonnement' : 'Continuer vers le paiement'}
+          </Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -363,12 +370,33 @@ const styles = StyleSheet.create({
     top: 10,
     right: 10,
   },
+  securityInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 16,
+    marginHorizontal: 16,
+  },
+  securityText: {
+    color: Colors.textMuted,
+    fontSize: 12,
+  },
+  bottomBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: Colors.surface,
+    padding: 16,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+  },
   subscribeButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: Colors.primary,
-    marginHorizontal: 16,
     padding: 16,
     borderRadius: 12,
     gap: 10,
@@ -403,12 +431,5 @@ const styles = StyleSheet.create({
   paymentText: {
     color: Colors.textMuted,
     fontSize: 11,
-  },
-  disclaimer: {
-    color: Colors.textMuted,
-    fontSize: 12,
-    textAlign: 'center',
-    marginTop: 16,
-    fontStyle: 'italic',
   },
 });
