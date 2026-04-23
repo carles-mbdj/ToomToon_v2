@@ -5,7 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
+  Modal,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,6 +23,8 @@ export default function SubscriptionScreen() {
   const [plans, setPlans] = useState<any[]>([]);
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [showLoginModal, setShowLoginModal] = useState(false);
+  const [showSelectPlanModal, setShowSelectPlanModal] = useState(false);
 
   useEffect(() => {
     fetchPlans();
@@ -56,19 +58,12 @@ export default function SubscriptionScreen() {
 
   const handleContinue = () => {
     if (!isAuthenticated) {
-      Alert.alert(
-        'Connexion requise',
-        'Veuillez vous connecter pour vous abonner',
-        [
-          { text: 'Annuler', style: 'cancel' },
-          { text: 'Se connecter', onPress: () => router.push('/auth') },
-        ]
-      );
+      setShowLoginModal(true);
       return;
     }
 
     if (!selectedPlan) {
-      Alert.alert('Sélectionnez un plan', 'Veuillez choisir un plan d\'abonnement');
+      setShowSelectPlanModal(true);
       return;
     }
 
@@ -225,6 +220,65 @@ export default function SubscriptionScreen() {
           </Text>
         </TouchableOpacity>
       </View>
+
+      {/* Login Modal */}
+      <Modal
+        visible={showLoginModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowLoginModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Ionicons name="person-circle" size={48} color={Colors.primary} />
+            <Text style={styles.modalTitle}>Connexion requise</Text>
+            <Text style={styles.modalMessage}>
+              Veuillez vous connecter pour vous abonner
+            </Text>
+            <View style={styles.modalButtons}>
+              <TouchableOpacity
+                style={styles.modalButtonSecondary}
+                onPress={() => setShowLoginModal(false)}
+              >
+                <Text style={styles.modalButtonSecondaryText}>Annuler</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalButtonPrimary}
+                onPress={() => {
+                  setShowLoginModal(false);
+                  router.push('/auth');
+                }}
+              >
+                <Text style={styles.modalButtonPrimaryText}>Se connecter</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Select Plan Modal */}
+      <Modal
+        visible={showSelectPlanModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowSelectPlanModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Ionicons name="alert-circle" size={48} color={Colors.warning} />
+            <Text style={styles.modalTitle}>Sélectionnez un plan</Text>
+            <Text style={styles.modalMessage}>
+              Veuillez choisir un plan d'abonnement
+            </Text>
+            <TouchableOpacity
+              style={[styles.modalButtonPrimary, { width: '100%', marginTop: 20 }]}
+              onPress={() => setShowSelectPlanModal(false)}
+            >
+              <Text style={styles.modalButtonPrimaryText}>OK</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -431,5 +485,65 @@ const styles = StyleSheet.create({
   paymentText: {
     color: Colors.textMuted,
     fontSize: 11,
+  },
+  // Modal styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalContent: {
+    backgroundColor: Colors.surface,
+    borderRadius: 20,
+    padding: 24,
+    width: '100%',
+    maxWidth: 340,
+    alignItems: 'center',
+  },
+  modalTitle: {
+    color: Colors.text,
+    fontSize: 20,
+    fontWeight: 'bold',
+    marginTop: 16,
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  modalMessage: {
+    color: Colors.textSecondary,
+    fontSize: 15,
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 24,
+    width: '100%',
+  },
+  modalButtonSecondary: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: Colors.surfaceLight,
+    alignItems: 'center',
+  },
+  modalButtonSecondaryText: {
+    color: Colors.textSecondary,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  modalButtonPrimary: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+  },
+  modalButtonPrimaryText: {
+    color: Colors.white,
+    fontSize: 16,
+    fontWeight: '600',
   },
 });

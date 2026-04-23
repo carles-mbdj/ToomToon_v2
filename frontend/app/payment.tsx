@@ -5,9 +5,8 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
   ActivityIndicator,
-  Platform,
+  Modal,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -45,18 +44,19 @@ export default function PaymentScreen() {
   const [selectedPlanId, setSelectedPlanId] = useState(planId || '');
   const [currency, setCurrency] = useState('EUR');
   const [stripeConfig, setStripeConfig] = useState<any>(null);
-  const [paymentStatus, setPaymentStatus] = useState<'idle' | 'processing' | 'success' | 'error'>('idle');
+  const [paymentStatus, setPaymentStatus] = useState<'idle' | 'processing' | 'confirming' | 'success' | 'error'>('idle');
+  
+  // Modal states
+  const [showLoginModal, setShowLoginModal] = useState(false);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [showErrorModal, setShowErrorModal] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [currentPaymentIntent, setCurrentPaymentIntent] = useState<any>(null);
 
   useEffect(() => {
     if (!isAuthenticated) {
-      Alert.alert(
-        'Connexion requise',
-        'Connectez-vous pour souscrire à un abonnement',
-        [
-          { text: 'Annuler', onPress: () => router.back() },
-          { text: 'Se connecter', onPress: () => router.push('/auth') },
-        ]
-      );
+      setShowLoginModal(true);
       return;
     }
     fetchData();
@@ -83,14 +83,14 @@ export default function PaymentScreen() {
         const found = plansRes.data.find((p: any) => p.id === planId);
         setPlan(found);
       } else if (plansRes.data.length > 0) {
-        // Select popular plan by default, or first one
         const popularPlan = plansRes.data.find((p: any) => p.popular) || plansRes.data[0];
         setSelectedPlanId(popularPlan.id);
         setPlan(popularPlan);
       }
     } catch (error) {
       console.error('Error fetching payment data:', error);
-      Alert.alert('Erreur', 'Impossible de charger les options de paiement');
+      setErrorMessage('Impossible de charger les options de paiement');
+      setShowErrorModal(true);
     } finally {
       setLoading(false);
     }
@@ -98,7 +98,8 @@ export default function PaymentScreen() {
 
   const handlePayment = async () => {
     if (!plan) {
-      Alert.alert('Erreur', 'Veuillez sélectionner un plan');
+      setErrorMessage('Veuillez sélectionner un plan');
+      setShowErrorModal(true);
       return;
     }
 
@@ -109,60 +110,49 @@ export default function PaymentScreen() {
       // Create payment intent
       const response = await paymentApi.createPaymentIntent(selectedPlanId, currency);
       const { client_secret, payment_intent_id, amount } = response.data;
-
-      // Stop the loading indicator before showing alert
+      
+      setCurrentPaymentIntent({ payment_intent_id, amount, currency });
       setProcessing(false);
-
-      // For web preview, show a simulated payment flow
-      Alert.alert(
-        'Paiement Stripe',
-        `Montant: ${formatPrice(amount, currency)}\n\nEn mode test, le paiement sera simulé.\n\nPour une vraie intégration, le SDK Stripe natif serait utilisé sur l'application mobile.`,
-        [
-          {
-            text: 'Annuler',
-            style: 'cancel',
-            onPress: () => {
-              setPaymentStatus('idle');
-            },
-          },
-          {
-            text: 'Simuler le paiement',
-            onPress: async () => {
-              setProcessing(true);
-              try {
-                // Confirm payment on backend
-                const confirmRes = await paymentApi.confirmPayment(payment_intent_id);
-                
-                if (confirmRes.data.success) {
-                  setPaymentStatus('success');
-                  setProcessing(false);
-                  await refreshUser();
-                  
-                  Alert.alert(
-                    'Paiement réussi !',
-                    `Votre abonnement ${plan.name} est maintenant actif.`,
-                    [{ text: 'OK', onPress: () => router.replace('/(tabs)') }]
-                  );
-                } else {
-                  throw new Error(confirmRes.data.message || 'Payment not confirmed');
-                }
-              } catch (err: any) {
-                setPaymentStatus('error');
-                setProcessing(false);
-                Alert.alert('Erreur', err.message || 'Le paiement a échoué');
-              }
-            },
-          },
-        ]
-      );
+      setShowPaymentModal(true);
+      
     } catch (error: any) {
       setPaymentStatus('error');
       setProcessing(false);
-      Alert.alert(
-        'Erreur de paiement',
-        error.response?.data?.detail || 'Une erreur est survenue lors du paiement'
-      );
+      setErrorMessage(error.response?.data?.detail || 'Une erreur est survenue lors du paiement');
+      setShowErrorModal(true);
     }
+  };
+
+  const confirmPayment = async () => {
+    if (!currentPaymentIntent) return;
+    
+    setShowPaymentModal(false);
+    setProcessing(true);
+    setPaymentStatus('confirming');
+
+    try {
+      const confirmRes = await paymentApi.confirmPayment(currentPaymentIntent.payment_intent_id);
+      
+      if (confirmRes.data.success) {
+        setPaymentStatus('success');
+        setProcessing(false);
+        await refreshUser();
+        setShowSuccessModal(true);
+      } else {
+        throw new Error(confirmRes.data.message || 'Payment not confirmed');
+      }
+    } catch (err: any) {
+      setPaymentStatus('error');
+      setProcessing(false);
+      setErrorMessage(err.message || 'Le paiement a échoué');
+      setShowErrorModal(true);
+    }
+  };
+
+  const cancelPayment = () => {
+    setShowPaymentModal(false);
+    setPaymentStatus('idle');
+    setCurrentPaymentIntent(null);
   };
 
   if (loading) {
@@ -309,7 +299,9 @@ export default function PaymentScreen() {
           {processing ? (
             <>
               <ActivityIndicator color={Colors.white} size="small" />
-              <Text style={styles.payButtonText}>Traitement...</Text>
+              <Text style={styles.payButtonText}>
+                {paymentStatus === 'confirming' ? 'Confirmation...' : 'Traitement...'}
+              </Text>
             </>
           ) : (
             <>
@@ -319,6 +311,122 @@ export default function PaymentScreen() {
           )}
         </TouchableOpacity>
       </View>
+
+      {/* Login Modal */}
+      <Modal
+        visible={showLoginModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => router.back()}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Ionicons name="person-circle" size={48} color={Colors.primary} />
+            <Text style={styles.modalTitle}>Connexion requise</Text>
+            <Text style={styles.modalMessage}>
+              Connectez-vous pour souscrire à un abonnement
+            </Text>
+            <View style={styles.modalButtons}>
+              <TouchableOpacity
+                style={styles.modalButtonSecondary}
+                onPress={() => router.back()}
+              >
+                <Text style={styles.modalButtonSecondaryText}>Annuler</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalButtonPrimary}
+                onPress={() => {
+                  setShowLoginModal(false);
+                  router.push('/auth');
+                }}
+              >
+                <Text style={styles.modalButtonPrimaryText}>Se connecter</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Payment Confirmation Modal */}
+      <Modal
+        visible={showPaymentModal}
+        transparent
+        animationType="fade"
+        onRequestClose={cancelPayment}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Ionicons name="card" size={48} color={Colors.primary} />
+            <Text style={styles.modalTitle}>Confirmer le paiement</Text>
+            <Text style={styles.modalMessage}>
+              Montant: {currentPaymentIntent ? formatPrice(currentPaymentIntent.amount, currentPaymentIntent.currency) : ''}
+            </Text>
+            <Text style={styles.modalSubMessage}>
+              Plan: {plan?.name}
+            </Text>
+            <View style={styles.modalButtons}>
+              <TouchableOpacity
+                style={styles.modalButtonSecondary}
+                onPress={cancelPayment}
+              >
+                <Text style={styles.modalButtonSecondaryText}>Annuler</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalButtonPrimary}
+                onPress={confirmPayment}
+              >
+                <Text style={styles.modalButtonPrimaryText}>Confirmer</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Success Modal */}
+      <Modal
+        visible={showSuccessModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => router.replace('/(tabs)')}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Ionicons name="checkmark-circle" size={64} color={Colors.success} />
+            <Text style={styles.modalTitle}>Paiement réussi !</Text>
+            <Text style={styles.modalMessage}>
+              Votre abonnement {plan?.name} est maintenant actif.
+            </Text>
+            <TouchableOpacity
+              style={[styles.modalButtonPrimary, { width: '100%', marginTop: 20 }]}
+              onPress={() => router.replace('/(tabs)')}
+            >
+              <Text style={styles.modalButtonPrimaryText}>Continuer</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Error Modal */}
+      <Modal
+        visible={showErrorModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowErrorModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Ionicons name="alert-circle" size={64} color={Colors.error} />
+            <Text style={styles.modalTitle}>Erreur</Text>
+            <Text style={styles.modalMessage}>{errorMessage}</Text>
+            <TouchableOpacity
+              style={[styles.modalButtonPrimary, { width: '100%', marginTop: 20 }]}
+              onPress={() => setShowErrorModal(false)}
+            >
+              <Text style={styles.modalButtonPrimaryText}>OK</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -540,6 +648,72 @@ const styles = StyleSheet.create({
   payButtonText: {
     color: Colors.white,
     fontSize: 18,
+    fontWeight: '600',
+  },
+  // Modal styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalContent: {
+    backgroundColor: Colors.surface,
+    borderRadius: 20,
+    padding: 24,
+    width: '100%',
+    maxWidth: 340,
+    alignItems: 'center',
+  },
+  modalTitle: {
+    color: Colors.text,
+    fontSize: 20,
+    fontWeight: 'bold',
+    marginTop: 16,
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  modalMessage: {
+    color: Colors.textSecondary,
+    fontSize: 15,
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  modalSubMessage: {
+    color: Colors.textMuted,
+    fontSize: 14,
+    textAlign: 'center',
+    marginTop: 8,
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 24,
+    width: '100%',
+  },
+  modalButtonSecondary: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: Colors.surfaceLight,
+    alignItems: 'center',
+  },
+  modalButtonSecondaryText: {
+    color: Colors.textSecondary,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  modalButtonPrimary: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+  },
+  modalButtonPrimaryText: {
+    color: Colors.white,
+    fontSize: 16,
     fontWeight: '600',
   },
 });
