@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Plus, Search, Edit, Trash2, Eye, Newspaper } from 'lucide-react';
 import { articlesApi } from '../api/services';
 import toast from 'react-hot-toast';
+import { ConfirmModal } from '../components/ConfirmModal';
 
 const CATEGORIES = [
   { value: 'all', label: 'Tous' },
@@ -12,11 +13,19 @@ const CATEGORIES = [
   { value: 'behind_scenes', label: 'Coulisses' },
 ];
 
+// Helper to strip HTML tags for excerpt display
+const stripHtml = (html: string) => {
+  const tmp = document.createElement('div');
+  tmp.innerHTML = html;
+  return tmp.textContent || tmp.innerText || '';
+};
+
 export const Articles: React.FC = () => {
   const [articles, setArticles] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
+  const [deleteModal, setDeleteModal] = useState<{ open: boolean; article: any | null }>({ open: false, article: null });
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -34,11 +43,12 @@ export const Articles: React.FC = () => {
     }
   };
 
-  const handleDelete = async (id: string, title: string) => {
-    if (!confirm(`Supprimer "${title}" ?`)) return;
+  const handleDeleteConfirm = async () => {
+    if (!deleteModal.article) return;
     try {
-      await articlesApi.delete(id);
+      await articlesApi.delete(deleteModal.article.id);
       toast.success('Article supprimé');
+      setDeleteModal({ open: false, article: null });
       fetchArticles();
     } catch (error) {
       toast.error('Erreur lors de la suppression');
@@ -53,6 +63,16 @@ export const Articles: React.FC = () => {
 
   const getCategoryLabel = (cat: string) => {
     return CATEGORIES.find((c) => c.value === cat)?.label || cat;
+  };
+
+  // Get excerpt - use provided excerpt or generate from content
+  const getExcerpt = (article: any) => {
+    if (article.excerpt) return article.excerpt;
+    if (article.content) {
+      const plainText = stripHtml(article.content);
+      return plainText.length > 150 ? plainText.substring(0, 150) + '...' : plainText;
+    }
+    return '';
   };
 
   if (loading) {
@@ -94,10 +114,10 @@ export const Articles: React.FC = () => {
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="px-4 py-3 bg-[var(--surface)] border border-[var(--border)] rounded-xl text-[var(--text)] focus:outline-none focus:border-[var(--primary)]"
+          className="px-4 py-3 bg-[var(--surface)] border border-[var(--border)] rounded-xl text-white focus:outline-none focus:border-[var(--primary)]"
         >
           {CATEGORIES.map((cat) => (
-            <option key={cat.value} value={cat.value}>{cat.label}</option>
+            <option key={cat.value} value={cat.value} className="bg-[#1F2A48] text-white">{cat.label}</option>
           ))}
         </select>
       </div>
@@ -122,27 +142,40 @@ export const Articles: React.FC = () => {
             )}
             <div className="flex-1 min-w-0">
               <div className="flex items-start justify-between gap-4">
-                <div>
-                  <span className="px-2 py-1 bg-[var(--primary)]/20 text-[var(--primary)] text-xs font-medium rounded-full">
-                    {getCategoryLabel(article.category)}
-                  </span>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="px-2 py-1 bg-[var(--primary)]/20 text-[var(--primary)] text-xs font-medium rounded-full">
+                      {getCategoryLabel(article.category)}
+                    </span>
+                    {article.is_featured && (
+                      <span className="px-2 py-1 bg-yellow-500/20 text-yellow-500 text-xs font-medium rounded-full">
+                        À la une
+                      </span>
+                    )}
+                  </div>
                   <h3 className="text-lg font-semibold text-[var(--text)] mt-2 line-clamp-2">
                     {article.title}
                   </h3>
-                  <p className="text-[var(--text-muted)] text-sm mt-1">
-                    Par {article.author} • {new Date(article.created_at).toLocaleDateString('fr-FR')}
+                  {/* Excerpt / Summary */}
+                  <p className="text-[var(--text-secondary)] text-sm mt-2 line-clamp-2">
+                    {getExcerpt(article)}
+                  </p>
+                  <p className="text-[var(--text-muted)] text-xs mt-2">
+                    Par {article.author || 'Admin'} • {new Date(article.created_at).toLocaleDateString('fr-FR')}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => navigate(`/articles/${article.id}`)}
                     className="p-2 hover:bg-yellow-500/20 text-[var(--text-muted)] hover:text-yellow-500 rounded-lg transition-colors"
+                    title="Modifier"
                   >
                     <Edit size={18} />
                   </button>
                   <button
-                    onClick={() => handleDelete(article.id, article.title)}
+                    onClick={() => setDeleteModal({ open: true, article })}
                     className="p-2 hover:bg-red-500/20 text-[var(--text-muted)] hover:text-red-500 rounded-lg transition-colors"
+                    title="Supprimer"
                   >
                     <Trash2 size={18} />
                   </button>
@@ -164,6 +197,18 @@ export const Articles: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Delete Confirmation Modal */}
+      <ConfirmModal
+        isOpen={deleteModal.open}
+        title="Supprimer l'article"
+        message={`Êtes-vous sûr de vouloir supprimer "${deleteModal.article?.title}" ? Cette action est irréversible.`}
+        confirmText="Supprimer"
+        cancelText="Annuler"
+        variant="danger"
+        onConfirm={handleDeleteConfirm}
+        onCancel={() => setDeleteModal({ open: false, article: null })}
+      />
     </div>
   );
 };
