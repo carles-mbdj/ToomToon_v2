@@ -21,19 +21,20 @@ export const Layout: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--background)] flex">
+    <div className="min-h-screen bg-[var(--background)]">
       <Sidebar isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
       
-      <div className="flex-1 flex flex-col min-w-0">
+      {/* Main content with left margin for fixed sidebar */}
+      <div className="lg:ml-64 min-h-screen flex flex-col">
         {/* Mobile header */}
-        <header className="lg:hidden bg-[var(--surface)] border-b border-[var(--border)] p-4 flex items-center gap-4">
+        <header className="lg:hidden bg-[var(--surface)] border-b border-[var(--border)] p-4 flex items-center gap-4 sticky top-0 z-30">
           <button
             onClick={() => setSidebarOpen(true)}
             className="p-2 hover:bg-[var(--surface-light)] rounded-lg"
           >
             <Menu size={24} />
           </button>
-          <h1 className="text-lg font-bold">ToomToon Admin</h1>
+          <h1 className="text-lg font-bold text-[var(--text)]">ToomToon Admin</h1>
         </header>
 
         {/* Main content */}
