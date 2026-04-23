@@ -9,9 +9,12 @@ import {
   LogOut,
   X,
   Tag,
-  CreditCard
+  CreditCard,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -30,6 +33,7 @@ const navItems = [
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, setIsOpen }) => {
   const { logout, user } = useAuth();
+  const { toggleTheme, isDark } = useTheme();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -97,6 +101,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, setIsOpen }) => {
 
         {/* User & Logout */}
         <div className="p-4 border-t border-[var(--border)]">
+          {/* Theme Toggle */}
+          <button
+            onClick={toggleTheme}
+            className="w-full flex items-center gap-3 px-4 py-3 mb-2 rounded-xl text-[var(--text-secondary)] hover:bg-[var(--surface-light)] hover:text-[var(--text)] transition-all"
+            title={isDark ? 'Passer au thème clair' : 'Passer au thème sombre'}
+          >
+            {isDark ? <Sun size={20} /> : <Moon size={20} />}
+            <span className="font-medium">{isDark ? 'Thème clair' : 'Thème sombre'}</span>
+          </button>
+
           <div className="flex items-center gap-3 mb-4 px-4">
             <div className="w-10 h-10 bg-[var(--primary)] rounded-full flex items-center justify-center">
               <span className="text-white font-semibold">

@@ -110,8 +110,10 @@ export default function PaymentScreen() {
       const response = await paymentApi.createPaymentIntent(selectedPlanId, currency);
       const { client_secret, payment_intent_id, amount } = response.data;
 
+      // Stop the loading indicator before showing alert
+      setProcessing(false);
+
       // For web preview, show a simulated payment flow
-      // In production with native app, you would use Stripe SDK here
       Alert.alert(
         'Paiement Stripe',
         `Montant: ${formatPrice(amount, currency)}\n\nEn mode test, le paiement sera simulé.\n\nPour une vraie intégration, le SDK Stripe natif serait utilisé sur l'application mobile.`,
@@ -120,36 +122,34 @@ export default function PaymentScreen() {
             text: 'Annuler',
             style: 'cancel',
             onPress: () => {
-              setProcessing(false);
               setPaymentStatus('idle');
             },
           },
           {
             text: 'Simuler le paiement',
             onPress: async () => {
+              setProcessing(true);
               try {
                 // Confirm payment on backend
                 const confirmRes = await paymentApi.confirmPayment(payment_intent_id);
                 
                 if (confirmRes.data.success) {
                   setPaymentStatus('success');
+                  setProcessing(false);
                   await refreshUser();
                   
-                  setTimeout(() => {
-                    Alert.alert(
-                      'Paiement réussi !',
-                      `Votre abonnement ${plan.name} est maintenant actif.`,
-                      [{ text: 'OK', onPress: () => router.replace('/(tabs)') }]
-                    );
-                  }, 500);
+                  Alert.alert(
+                    'Paiement réussi !',
+                    `Votre abonnement ${plan.name} est maintenant actif.`,
+                    [{ text: 'OK', onPress: () => router.replace('/(tabs)') }]
+                  );
                 } else {
                   throw new Error(confirmRes.data.message || 'Payment not confirmed');
                 }
               } catch (err: any) {
                 setPaymentStatus('error');
-                Alert.alert('Erreur', err.message || 'Le paiement a échoué');
-              } finally {
                 setProcessing(false);
+                Alert.alert('Erreur', err.message || 'Le paiement a échoué');
               }
             },
           },

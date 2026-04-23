@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { Layout } from './components/Layout';
 import { Login } from './pages/Login';
 import { Dashboard } from './pages/Dashboard';
@@ -68,32 +69,34 @@ function AppRoutes() {
 function App() {
   return (
     <BrowserRouter basename="/api/admin">
-      <AuthProvider>
-        <AppRoutes />
-        <Toaster
-          position="top-right"
-          toastOptions={{
-            duration: 3000,
-            style: {
-              background: '#16213E',
-              color: '#F7FAFC',
-              border: '1px solid #2D3748',
-            },
-            success: {
-              iconTheme: {
-                primary: '#48BB78',
-                secondary: '#F7FAFC',
+      <ThemeProvider>
+        <AuthProvider>
+          <AppRoutes />
+          <Toaster
+            position="top-right"
+            toastOptions={{
+              duration: 3000,
+              style: {
+                background: 'var(--surface)',
+                color: 'var(--text)',
+                border: '1px solid var(--border)',
               },
-            },
-            error: {
-              iconTheme: {
-                primary: '#F56565',
-                secondary: '#F7FAFC',
+              success: {
+                iconTheme: {
+                  primary: '#48BB78',
+                  secondary: '#F7FAFC',
+                },
               },
-            },
-          }}
-        />
-      </AuthProvider>
+              error: {
+                iconTheme: {
+                  primary: '#F56565',
+                  secondary: '#F7FAFC',
+                },
+              },
+            }}
+          />
+        </AuthProvider>
+      </ThemeProvider>
     </BrowserRouter>
   );
 }
