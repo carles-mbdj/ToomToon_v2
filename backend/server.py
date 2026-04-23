@@ -1578,10 +1578,14 @@ async def update_article(
         {"$set": article_data.dict()}
     )
     if result.modified_count == 0:
-        raise HTTPException(status_code=404, detail="Article non trouvé")
+        # Check if article exists
+        existing = await db.articles.find_one({"id": article_id})
+        if not existing:
+            raise HTTPException(status_code=404, detail="Article non trouvé")
     
     article = await db.articles.find_one({"id": article_id})
-    return article
+    # Convert to Article model to avoid ObjectId serialization issues
+    return Article(**{k: v for k, v in article.items() if k != '_id'})
 
 @api_router.delete("/admin/articles/{article_id}")
 async def delete_article(
@@ -1828,23 +1832,29 @@ async def update_user_subscription(
     admin: User = Depends(require_admin)
 ):
     """Update user subscription (admin only)"""
-    if plan not in SUBSCRIPTION_PLANS and plan != "none":
-        raise HTTPException(status_code=400, detail="Plan invalide")
+    # Check user exists
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="Utilisateur non trouvé")
     
-    if plan == "none":
+    if plan == "none" or plan == "":
         await db.users.update_one(
             {"id": user_id},
             {"$set": {"subscription_type": None, "subscription_end": None}}
         )
     else:
-        plan_data = SUBSCRIPTION_PLANS[plan]
-        end_date = datetime.utcnow() + timedelta(days=plan_data["days"])
+        # Get plan from database
+        plan_data = await get_plan_by_id(plan)
+        if not plan_data:
+            raise HTTPException(status_code=400, detail="Plan invalide")
+        
+        end_date = datetime.utcnow() + timedelta(days=plan_data["duration_days"])
         await db.users.update_one(
             {"id": user_id},
             {"$set": {"subscription_type": plan, "subscription_end": end_date}}
         )
     
-    return {"success": True}
+    return {"success": True, "message": "Abonnement mis à jour"}
 
 # ==================== ADMIN WEBTOON MANAGEMENT ====================
 

@@ -1,14 +1,7 @@
 #!/usr/bin/env python3
 """
-ToomToon Backend Testing - Stripe Payment System Integration
-Testing the Stripe Payment System integration:
-1. GET /api/payments/config - Get Stripe configuration
-2. GET /api/subscriptions/plans - Get available subscription plans with multi-currency prices
-3. POST /api/auth/login - Login as regular user to test payment flow
-4. POST /api/payments/create-intent - Create a payment intent
-5. GET /api/admin/subscription-plans - Admin: Get all subscription plans
-6. PUT /api/admin/subscription-plans/{plan_id} - Admin: Update a plan's prices
-7. GET /api/admin/payments - Admin: List all payments
+Backend API Testing for ToomToon - Critical Endpoints Re-testing
+Testing the specific endpoints that had errors previously
 """
 
 import requests
@@ -16,38 +9,44 @@ import json
 import sys
 from datetime import datetime
 
-# Backend URL from environment
-BACKEND_URL = "https://african-webtoons.preview.emergentagent.com"
-API_BASE = f"{BACKEND_URL}/api"
+# Configuration
+BASE_URL = "https://african-webtoons.preview.emergentagent.com"
+API_URL = f"{BASE_URL}/api"
 
 # Admin credentials from review request
 ADMIN_EMAIL = "admin@toomtoon.com"
 ADMIN_PASSWORD = "admin123"
 
-class StripePaymentTester:
+class ToomToonTester:
     def __init__(self):
         self.admin_token = None
-        self.user_token = None
         self.test_results = []
-        self.payment_intent_id = None
-        self.plan_id = "plan_1_month"  # Default plan for testing
         
-    def log_test(self, test_name, success, details=""):
+    def log_result(self, test_name, success, status_code, response_data, error=None):
         """Log test result"""
-        status = "✅ PASS" if success else "❌ FAIL"
-        self.test_results.append({
+        result = {
             "test": test_name,
             "success": success,
-            "details": details
-        })
-        print(f"{status} - {test_name}")
-        if details:
-            print(f"    Details: {details}")
+            "status_code": status_code,
+            "response": response_data,
+            "error": error,
+            "timestamp": datetime.now().isoformat()
+        }
+        self.test_results.append(result)
+        
+        status = "✅ PASS" if success else "❌ FAIL"
+        print(f"{status} {test_name} - Status: {status_code}")
+        if error:
+            print(f"   Error: {error}")
+        if not success and response_data:
+            print(f"   Response: {response_data}")
+        print()
     
     def admin_login(self):
-        """Login as admin to get authentication token"""
+        """Login as admin to get token"""
+        print("🔐 Admin Login...")
         try:
-            response = requests.post(f"{API_BASE}/auth/login", json={
+            response = requests.post(f"{API_URL}/auth/login", json={
                 "email": ADMIN_EMAIL,
                 "password": ADMIN_PASSWORD
             })
@@ -55,439 +54,311 @@ class StripePaymentTester:
             if response.status_code == 200:
                 data = response.json()
                 self.admin_token = data.get("token")
-                self.log_test("Admin Login", True, f"Admin logged in successfully")
+                self.log_result("Admin Login", True, response.status_code, data)
                 return True
             else:
-                self.log_test("Admin Login", False, f"Status: {response.status_code}, Response: {response.text}")
+                self.log_result("Admin Login", False, response.status_code, response.text)
                 return False
+                
         except Exception as e:
-            self.log_test("Admin Login", False, f"Exception: {str(e)}")
+            self.log_result("Admin Login", False, 0, None, str(e))
             return False
     
-    def create_test_user(self):
-        """Create a test user for payment testing"""
-        try:
-            # Try to create user first
-            response = requests.post(f"{API_BASE}/auth/register", json={
-                "email": "demo@test.com",
-                "password": "password123",
-                "username": "DemoUser"
-            })
-            
-            if response.status_code == 200:
-                data = response.json()
-                self.user_token = data.get("token")
-                self.log_test("Test User Creation", True, "Test user created successfully")
-                return True
-            else:
-                # User might already exist, try to login
-                login_response = requests.post(f"{API_BASE}/auth/login", json={
-                    "email": "demo@test.com",
-                    "password": "password123"
-                })
-                if login_response.status_code == 200:
-                    data = login_response.json()
-                    self.user_token = data.get("token")
-                    self.log_test("Test User Login", True, "Test user logged in successfully")
-                    return True
-                else:
-                    self.log_test("Test User Creation/Login", False, f"Status: {response.status_code}")
-                    return False
-        except Exception as e:
-            self.log_test("Test User Creation", False, f"Exception: {str(e)}")
-            return False
-    
-    def test_payments_config(self):
-        """Test 1: GET /api/payments/config - Get Stripe configuration"""
-        try:
-            response = requests.get(f"{API_BASE}/payments/config")
-            
-            if response.status_code == 200:
-                data = response.json()
-                
-                # Check required fields
-                required_fields = ["publishable_key", "supported_currencies"]
-                missing_fields = [field for field in required_fields if field not in data]
-                
-                if missing_fields:
-                    self.log_test("Payments Config Structure", False, f"Missing fields: {missing_fields}")
-                    return False
-                
-                # Check supported currencies
-                expected_currencies = ["EUR", "USD", "XAF"]
-                supported_currencies = data.get("supported_currencies", [])
-                
-                if all(currency in supported_currencies for currency in expected_currencies):
-                    self.log_test("Payments Config", True, f"Publishable key present, supports {len(supported_currencies)} currencies: {supported_currencies}")
-                    return True
-                else:
-                    missing_currencies = [c for c in expected_currencies if c not in supported_currencies]
-                    self.log_test("Payments Config", False, f"Missing currencies: {missing_currencies}")
-                    return False
-            else:
-                self.log_test("Payments Config", False, f"Status: {response.status_code}")
-                return False
-        except Exception as e:
-            self.log_test("Payments Config", False, f"Exception: {str(e)}")
-            return False
-    
-    def test_subscription_plans(self):
-        """Test 2: GET /api/subscriptions/plans - Get available subscription plans"""
-        try:
-            response = requests.get(f"{API_BASE}/subscriptions/plans")
-            
-            if response.status_code == 200:
-                data = response.json()
-                
-                if isinstance(data, list) and len(data) > 0:
-                    # Check first plan structure
-                    plan = data[0]
-                    required_fields = ["id", "name", "duration_days", "prices"]
-                    missing_fields = [field for field in required_fields if field not in plan]
-                    
-                    if missing_fields:
-                        self.log_test("Subscription Plans Structure", False, f"Missing fields: {missing_fields}")
-                        return False
-                    
-                    # Check multi-currency prices
-                    prices = plan.get("prices", {})
-                    expected_currencies = ["EUR", "USD", "XAF"]
-                    
-                    if all(currency in prices for currency in expected_currencies):
-                        self.log_test("Subscription Plans", True, f"Found {len(data)} plans with multi-currency support")
-                        
-                        # Store plan ID for later tests
-                        self.plan_id = plan.get("id")
-                        return True
-                    else:
-                        missing_currencies = [c for c in expected_currencies if c not in prices]
-                        self.log_test("Subscription Plans", False, f"Missing currencies in prices: {missing_currencies}")
-                        return False
-                else:
-                    self.log_test("Subscription Plans", False, "No plans found or invalid response format")
-                    return False
-            else:
-                self.log_test("Subscription Plans", False, f"Status: {response.status_code}")
-                return False
-        except Exception as e:
-            self.log_test("Subscription Plans", False, f"Exception: {str(e)}")
-            return False
-    
-    def test_create_payment_intent(self):
-        """Test 4: POST /api/payments/create-intent - Create a payment intent"""
-        if not self.user_token:
-            self.log_test("Create Payment Intent Setup", False, "No user token available")
-            return False
-        
-        headers = {"Authorization": f"Bearer {self.user_token}"}
-        
-        try:
-            # Test with EUR currency
-            payment_data = {
-                "plan_id": self.plan_id,
-                "currency": "EUR"
-            }
-            
-            response = requests.post(f"{API_BASE}/payments/create-intent", 
-                                   json=payment_data, headers=headers)
-            
-            if response.status_code == 200:
-                data = response.json()
-                
-                # Check required fields in response
-                required_fields = ["client_secret", "payment_intent_id", "amount", "currency", "status"]
-                missing_fields = [field for field in required_fields if field not in data]
-                
-                if missing_fields:
-                    self.log_test("Payment Intent Response Structure", False, f"Missing fields: {missing_fields}")
-                    return False
-                
-                # Verify currency and status
-                if data.get("currency") == "EUR" and data.get("status") == "pending":
-                    self.payment_intent_id = data.get("payment_intent_id")
-                    self.log_test("Create Payment Intent", True, f"Payment intent created: {data.get('payment_intent_id')}, Amount: {data.get('amount')} {data.get('currency')}")
-                    return True
-                else:
-                    self.log_test("Create Payment Intent", False, f"Unexpected currency or status: {data.get('currency')}, {data.get('status')}")
-                    return False
-            else:
-                self.log_test("Create Payment Intent", False, f"Status: {response.status_code}, Response: {response.text}")
-                return False
-        except Exception as e:
-            self.log_test("Create Payment Intent", False, f"Exception: {str(e)}")
-            return False
-    
-    def test_payment_intent_idempotency(self):
-        """Test idempotency of payment intent creation"""
-        if not self.user_token:
-            self.log_test("Payment Intent Idempotency Setup", False, "No user token available")
-            return False
-        
-        headers = {
-            "Authorization": f"Bearer {self.user_token}",
-            "Idempotency-Key": "test-idempotency-key-123"
+    def get_headers(self):
+        """Get headers with admin token"""
+        return {
+            "Authorization": f"Bearer {self.admin_token}",
+            "Content-Type": "application/json"
         }
-        
-        try:
-            payment_data = {
-                "plan_id": self.plan_id,
-                "currency": "USD"
-            }
-            
-            # First request
-            response1 = requests.post(f"{API_BASE}/payments/create-intent", 
-                                    json=payment_data, headers=headers)
-            
-            # Second request with same idempotency key
-            response2 = requests.post(f"{API_BASE}/payments/create-intent", 
-                                    json=payment_data, headers=headers)
-            
-            if response1.status_code == 200 and response2.status_code == 200:
-                data1 = response1.json()
-                data2 = response2.json()
-                
-                # Should return the same payment intent
-                if data1.get("payment_intent_id") == data2.get("payment_intent_id"):
-                    self.log_test("Payment Intent Idempotency", True, "Idempotency working correctly")
-                    return True
-                else:
-                    self.log_test("Payment Intent Idempotency", False, "Different payment intents returned for same idempotency key")
-                    return False
-            else:
-                self.log_test("Payment Intent Idempotency", False, f"Status: {response1.status_code}, {response2.status_code}")
-                return False
-        except Exception as e:
-            self.log_test("Payment Intent Idempotency", False, f"Exception: {str(e)}")
-            return False
     
-    def test_admin_subscription_plans(self):
-        """Test 5: GET /api/admin/subscription-plans - Admin: Get all subscription plans"""
-        if not self.admin_token:
-            self.log_test("Admin Subscription Plans Setup", False, "No admin token available")
-            return False
-        
-        headers = {"Authorization": f"Bearer {self.admin_token}"}
+    def test_article_update(self):
+        """Test PUT /api/admin/articles/{id} - Should return Article without ObjectId error"""
+        print("📝 Testing Article Update (PUT /api/admin/articles/{id})...")
         
         try:
-            response = requests.get(f"{API_BASE}/admin/subscription-plans", headers=headers)
+            # First get an article to update
+            response = requests.get(f"{API_URL}/articles")
+            if response.status_code != 200:
+                self.log_result("Article Update - Get Articles", False, response.status_code, response.text)
+                return
             
-            if response.status_code == 200:
-                data = response.json()
-                
-                if isinstance(data, list) and len(data) > 0:
-                    # Check if includes inactive plans (admin should see all)
-                    plan = data[0]
-                    required_fields = ["id", "name", "duration_days", "prices", "active"]
-                    missing_fields = [field for field in required_fields if field not in plan]
-                    
-                    if missing_fields:
-                        self.log_test("Admin Subscription Plans Structure", False, f"Missing fields: {missing_fields}")
-                        return False
-                    
-                    self.log_test("Admin Subscription Plans", True, f"Admin can access {len(data)} plans (including inactive)")
-                    return True
-                else:
-                    self.log_test("Admin Subscription Plans", False, "No plans found or invalid response format")
-                    return False
-            else:
-                self.log_test("Admin Subscription Plans", False, f"Status: {response.status_code}")
-                return False
-        except Exception as e:
-            self.log_test("Admin Subscription Plans", False, f"Exception: {str(e)}")
-            return False
-    
-    def test_admin_update_subscription_plan(self):
-        """Test 6: PUT /api/admin/subscription-plans/{plan_id} - Admin: Update a plan's prices"""
-        if not self.admin_token:
-            self.log_test("Admin Update Plan Setup", False, "No admin token available")
-            return False
-        
-        headers = {"Authorization": f"Bearer {self.admin_token}"}
-        
-        try:
-            # Update plan prices
+            articles = response.json()
+            if not articles:
+                self.log_result("Article Update - No Articles Found", False, 404, "No articles to update")
+                return
+            
+            article_id = articles[0]["id"]
+            
+            # Update the article
             update_data = {
-                "prices": {
-                    "EUR": 350,  # Updated price
-                    "USD": 400,  # Updated price
-                    "XAF": 2500  # Updated price
-                }
+                "title": "Article Mis à Jour - Test",
+                "subtitle": "Sous-titre mis à jour",
+                "content": "Contenu mis à jour pour le test",
+                "category": "news",
+                "author": "ToomToon",
+                "featured": False
             }
             
-            response = requests.put(f"{API_BASE}/admin/subscription-plans/{self.plan_id}", 
-                                  json=update_data, headers=headers)
+            response = requests.put(
+                f"{API_URL}/admin/articles/{article_id}",
+                json=update_data,
+                headers=self.get_headers()
+            )
             
-            if response.status_code == 200:
+            success = response.status_code == 200
+            if success:
                 data = response.json()
+                # Check if response contains proper article data without ObjectId issues
+                has_required_fields = all(field in data for field in ["id", "title", "content"])
+                success = has_required_fields
                 
-                # Verify prices were updated
-                updated_prices = data.get("prices", {})
-                if (updated_prices.get("EUR") == 350 and 
-                    updated_prices.get("USD") == 400 and 
-                    updated_prices.get("XAF") == 2500):
-                    self.log_test("Admin Update Subscription Plan", True, "Plan prices updated successfully")
-                    return True
-                else:
-                    self.log_test("Admin Update Subscription Plan", False, f"Prices not updated correctly: {updated_prices}")
-                    return False
-            else:
-                self.log_test("Admin Update Subscription Plan", False, f"Status: {response.status_code}, Response: {response.text}")
-                return False
+            self.log_result("Article Update", success, response.status_code, 
+                          response.json() if success else response.text)
+            
         except Exception as e:
-            self.log_test("Admin Update Subscription Plan", False, f"Exception: {str(e)}")
-            return False
+            self.log_result("Article Update", False, 0, None, str(e))
     
-    def test_admin_payments_list(self):
-        """Test 7: GET /api/admin/payments - Admin: List all payments"""
-        if not self.admin_token:
-            self.log_test("Admin Payments List Setup", False, "No admin token available")
-            return False
-        
-        headers = {"Authorization": f"Bearer {self.admin_token}"}
+    def test_user_subscription_update(self):
+        """Test PUT /api/admin/users/{id}/subscription - Should work with new plan system"""
+        print("👤 Testing User Subscription Update (PUT /api/admin/users/{id}/subscription)...")
         
         try:
-            response = requests.get(f"{API_BASE}/admin/payments", headers=headers)
+            # First get a user to update
+            response = requests.get(f"{API_URL}/admin/users", headers=self.get_headers())
+            if response.status_code != 200:
+                self.log_result("User Subscription Update - Get Users", False, response.status_code, response.text)
+                return
             
-            if response.status_code == 200:
-                data = response.json()
-                
-                # Check response structure
-                if "total" in data and "payments" in data:
-                    payments = data.get("payments", [])
-                    total = data.get("total", 0)
-                    
-                    self.log_test("Admin Payments List", True, f"Admin can access payments list: {total} total payments, {len(payments)} in current page")
-                    
-                    # If there are payments, check structure
-                    if payments:
-                        payment = payments[0]
-                        required_fields = ["id", "user_email", "plan_name", "amount", "currency", "status"]
-                        missing_fields = [field for field in required_fields if field not in payment]
-                        
-                        if missing_fields:
-                            self.log_test("Admin Payments Structure", False, f"Missing fields: {missing_fields}")
-                            return False
-                        else:
-                            self.log_test("Admin Payments Structure", True, "Payment records have correct structure")
-                    
-                    return True
-                else:
-                    self.log_test("Admin Payments List", False, "Invalid response structure")
-                    return False
-            else:
-                self.log_test("Admin Payments List", False, f"Status: {response.status_code}")
-                return False
-        except Exception as e:
-            self.log_test("Admin Payments List", False, f"Exception: {str(e)}")
-            return False
-    
-    def test_unauthorized_access(self):
-        """Test unauthorized access to admin endpoints"""
-        try:
-            # Test admin endpoints without token
-            admin_endpoints = [
-                "/admin/subscription-plans",
-                "/admin/payments"
-            ]
+            users_data = response.json()
+            users = users_data.get("users", [])
+            if not users:
+                self.log_result("User Subscription Update - No Users Found", False, 404, "No users to update")
+                return
             
-            all_blocked = True
-            for endpoint in admin_endpoints:
-                response = requests.get(f"{API_BASE}{endpoint}")
-                if response.status_code not in [401, 403]:
-                    all_blocked = False
-                    self.log_test(f"Unauthorized Access {endpoint}", False, f"Expected 401/403, got {response.status_code}")
+            # Find a non-admin user
+            user_id = None
+            for user in users:
+                if not user.get("is_admin", False):
+                    user_id = user["id"]
                     break
             
-            if all_blocked:
-                self.log_test("Unauthorized Access Protection", True, "Admin endpoints properly protected")
-                return True
-            else:
-                return False
+            if not user_id:
+                self.log_result("User Subscription Update - No Non-Admin Users", False, 404, "No non-admin users found")
+                return
+            
+            # Test updating to plan_1_month
+            response = requests.put(
+                f"{API_URL}/admin/users/{user_id}/subscription?plan=plan_1_month",
+                headers=self.get_headers()
+            )
+            
+            success = response.status_code == 200
+            self.log_result("User Subscription Update (plan_1_month)", success, response.status_code, 
+                          response.json() if success else response.text)
+            
+            # Test updating to none (remove subscription)
+            response = requests.put(
+                f"{API_URL}/admin/users/{user_id}/subscription?plan=none",
+                headers=self.get_headers()
+            )
+            
+            success = response.status_code == 200
+            self.log_result("User Subscription Update (none)", success, response.status_code, 
+                          response.json() if success else response.text)
+            
         except Exception as e:
-            self.log_test("Unauthorized Access Protection", False, f"Exception: {str(e)}")
-            return False
+            self.log_result("User Subscription Update", False, 0, None, str(e))
     
-    def run_all_tests(self):
-        """Run all Stripe payment system tests"""
-        print("=" * 60)
-        print("ToomToon Backend Testing - Stripe Payment System")
+    def test_episode_crud(self):
+        """Test Episodes CRUD with correct 'number' field format"""
+        print("🎬 Testing Episodes CRUD (POST /api/admin/episodes)...")
+        
+        try:
+            # First get a webtoon to create episode for
+            response = requests.get(f"{API_URL}/webtoons")
+            if response.status_code != 200:
+                self.log_result("Episode CRUD - Get Webtoons", False, response.status_code, response.text)
+                return
+            
+            webtoons = response.json()
+            if not webtoons:
+                self.log_result("Episode CRUD - No Webtoons Found", False, 404, "No webtoons found")
+                return
+            
+            webtoon_id = webtoons[0]["id"]
+            
+            # Create episode with correct format (number field, not episode_number)
+            episode_data = {
+                "webtoon_id": webtoon_id,
+                "number": 999,  # Using 'number' field as specified
+                "title": "Episode Test - Numéro Correct",
+                "is_free": True
+            }
+            
+            response = requests.post(
+                f"{API_URL}/episodes",  # Note: using /episodes not /admin/episodes
+                json=episode_data,
+                headers=self.get_headers()
+            )
+            
+            success = response.status_code == 200
+            episode_id = None
+            if success:
+                data = response.json()
+                episode_id = data.get("id")
+                
+            self.log_result("Episode Creation (number field)", success, response.status_code, 
+                          response.json() if success else response.text)
+            
+            # Test getting the created episode
+            if episode_id:
+                response = requests.get(f"{API_URL}/episodes/{episode_id}")
+                success = response.status_code == 200
+                self.log_result("Episode Retrieval", success, response.status_code, 
+                              response.json() if success else response.text)
+            
+        except Exception as e:
+            self.log_result("Episode CRUD", False, 0, None, str(e))
+    
+    def test_user_deletion(self):
+        """Test DELETE /api/admin/users/{id} - Should work without timeout"""
+        print("🗑️ Testing User Deletion (DELETE /api/admin/users/{id})...")
+        
+        try:
+            # Create a test user first
+            test_user_data = {
+                "email": f"testuser_{datetime.now().timestamp()}@test.com",
+                "password": "testpass123",
+                "username": "TestUser"
+            }
+            
+            response = requests.post(f"{API_URL}/auth/register", json=test_user_data)
+            if response.status_code != 200:
+                self.log_result("User Deletion - Create Test User", False, response.status_code, response.text)
+                return
+            
+            user_data = response.json()
+            user_id = user_data.get("id")
+            
+            # Delete the test user
+            response = requests.delete(
+                f"{API_URL}/admin/users/{user_id}",
+                headers=self.get_headers()
+            )
+            
+            success = response.status_code == 200
+            self.log_result("User Deletion", success, response.status_code, 
+                          response.json() if success else response.text)
+            
+        except Exception as e:
+            self.log_result("User Deletion", False, 0, None, str(e))
+    
+    def test_french_error_messages(self):
+        """Test that error messages are in French"""
+        print("🇫🇷 Testing French Error Messages...")
+        
+        # Test 404 error
+        try:
+            response = requests.get(f"{API_URL}/webtoons/nonexistent-id")
+            if response.status_code == 404:
+                error_msg = response.json().get("detail", "")
+                is_french = "non trouvé" in error_msg.lower()
+                self.log_result("French 404 Error", is_french, response.status_code, 
+                              f"Message: {error_msg}")
+            else:
+                self.log_result("French 404 Error", False, response.status_code, "Expected 404")
+        except Exception as e:
+            self.log_result("French 404 Error", False, 0, None, str(e))
+        
+        # Test 401 error (unauthorized)
+        try:
+            response = requests.get(f"{API_URL}/admin/stats")  # Admin endpoint without auth
+            if response.status_code == 401:
+                error_msg = response.json().get("detail", "")
+                is_french = "non authentifié" in error_msg.lower()
+                self.log_result("French 401 Error", is_french, response.status_code, 
+                              f"Message: {error_msg}")
+            else:
+                self.log_result("French 401 Error", False, response.status_code, "Expected 401")
+        except Exception as e:
+            self.log_result("French 401 Error", False, 0, None, str(e))
+        
+        # Test 403 error (access denied)
+        try:
+            # Login as regular user first
+            regular_user_data = {
+                "email": f"regular_{datetime.now().timestamp()}@test.com",
+                "password": "testpass123",
+                "username": "RegularUser"
+            }
+            
+            reg_response = requests.post(f"{API_URL}/auth/register", json=regular_user_data)
+            if reg_response.status_code == 200:
+                reg_token = reg_response.json().get("token")
+                
+                # Try to access admin endpoint with regular user token
+                response = requests.get(
+                    f"{API_URL}/admin/stats",
+                    headers={"Authorization": f"Bearer {reg_token}"}
+                )
+                
+                if response.status_code == 403:
+                    error_msg = response.json().get("detail", "")
+                    is_french = "accès" in error_msg.lower() and ("refusé" in error_msg.lower() or "requis" in error_msg.lower())
+                    self.log_result("French 403 Error", is_french, response.status_code, 
+                                  f"Message: {error_msg}")
+                else:
+                    self.log_result("French 403 Error", False, response.status_code, "Expected 403")
+            else:
+                self.log_result("French 403 Error", False, reg_response.status_code, "Could not create test user")
+                
+        except Exception as e:
+            self.log_result("French 403 Error", False, 0, None, str(e))
+    
+    def run_critical_tests(self):
+        """Run all critical tests from the review request"""
+        print("🚀 Starting Critical Backend Tests for ToomToon")
         print("=" * 60)
         
-        # Setup
+        # Login first
         if not self.admin_login():
-            print("❌ Cannot proceed without admin authentication")
-            return False
+            print("❌ Cannot proceed without admin login")
+            return
         
-        if not self.create_test_user():
-            print("⚠️  Warning: Could not create test user, some tests may be limited")
-        
-        # Test 1: Payments Config
-        print("\n--- Test 1: Stripe Configuration ---")
-        self.test_payments_config()
-        
-        # Test 2: Subscription Plans
-        print("\n--- Test 2: Subscription Plans API ---")
-        self.test_subscription_plans()
-        
-        # Test 3: User Login (already done in setup)
-        print("\n--- Test 3: User Authentication ---")
-        if self.user_token:
-            self.log_test("User Login for Payment Flow", True, "User authenticated successfully")
-        else:
-            self.log_test("User Login for Payment Flow", False, "User authentication failed")
-        
-        # Test 4: Create Payment Intent
-        print("\n--- Test 4: Create Payment Intent ---")
-        self.test_create_payment_intent()
-        
-        # Test 4b: Payment Intent Idempotency
-        print("\n--- Test 4b: Payment Intent Idempotency ---")
-        self.test_payment_intent_idempotency()
-        
-        # Test 5: Admin Subscription Plans
-        print("\n--- Test 5: Admin Subscription Plans ---")
-        self.test_admin_subscription_plans()
-        
-        # Test 6: Admin Update Plan
-        print("\n--- Test 6: Admin Update Subscription Plan ---")
-        self.test_admin_update_subscription_plan()
-        
-        # Test 7: Admin Payments List
-        print("\n--- Test 7: Admin Payments List ---")
-        self.test_admin_payments_list()
-        
-        # Test 8: Security - Unauthorized Access
-        print("\n--- Test 8: Security - Unauthorized Access ---")
-        self.test_unauthorized_access()
+        # Run critical tests
+        self.test_article_update()
+        self.test_user_subscription_update()
+        self.test_episode_crud()
+        self.test_user_deletion()
+        self.test_french_error_messages()
         
         # Summary
-        print("\n" + "=" * 60)
-        print("TEST SUMMARY")
+        print("=" * 60)
+        print("📊 TEST SUMMARY")
         print("=" * 60)
         
-        passed = sum(1 for result in self.test_results if result["success"])
-        total = len(self.test_results)
+        total_tests = len(self.test_results)
+        passed_tests = sum(1 for r in self.test_results if r["success"])
+        failed_tests = total_tests - passed_tests
         
+        print(f"Total Tests: {total_tests}")
+        print(f"Passed: {passed_tests} ✅")
+        print(f"Failed: {failed_tests} ❌")
+        print(f"Success Rate: {(passed_tests/total_tests)*100:.1f}%")
+        
+        print("\n📋 DETAILED RESULTS:")
         for result in self.test_results:
-            status = "✅ PASS" if result["success"] else "❌ FAIL"
-            print(f"{status} - {result['test']}")
+            status = "✅" if result["success"] else "❌"
+            print(f"{status} {result['test']} - HTTP {result['status_code']}")
+            if result["error"]:
+                print(f"   Error: {result['error']}")
         
-        print(f"\nResults: {passed}/{total} tests passed ({passed/total*100:.1f}%)")
-        
-        if passed == total:
-            print("🎉 All Stripe Payment System features are working correctly!")
-            return True
-        else:
-            print("⚠️  Some Stripe Payment System features need attention")
-            return False
-
-def main():
-    """Main test execution"""
-    tester = StripePaymentTester()
-    success = tester.run_all_tests()
-    
-    # Exit with appropriate code
-    sys.exit(0 if success else 1)
+        return self.test_results
 
 if __name__ == "__main__":
-    main()
+    tester = ToomToonTester()
+    results = tester.run_critical_tests()
+    
+    # Exit with error code if any tests failed
+    failed_count = sum(1 for r in results if not r["success"])
+    sys.exit(failed_count)
