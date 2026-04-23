@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus, Edit, Trash2, Tag, Save, X } from 'lucide-react';
 import { genresApi } from '../api/services';
 import toast from 'react-hot-toast';
+import { ConfirmModal } from '../components/ConfirmModal';
 
 export const Genres: React.FC = () => {
   const [genres, setGenres] = useState<any[]>([]);
@@ -9,6 +10,7 @@ export const Genres: React.FC = () => {
   const [showModal, setShowModal] = useState(false);
   const [editingGenre, setEditingGenre] = useState<any>(null);
   const [formName, setFormName] = useState('');
+  const [deleteModal, setDeleteModal] = useState<{ open: boolean; genre: any | null }>({ open: false, genre: null });
 
   useEffect(() => {
     fetchGenres();
@@ -54,14 +56,17 @@ export const Genres: React.FC = () => {
     setShowModal(true);
   };
 
-  const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Supprimer le genre "${name}" ?`)) return;
+  const handleDeleteConfirm = async () => {
+    if (!deleteModal.genre) return;
+    
     try {
-      await genresApi.delete(id);
+      await genresApi.delete(deleteModal.genre.id);
       toast.success('Genre supprimé');
+      setDeleteModal({ open: false, genre: null });
       fetchGenres();
-    } catch (error) {
-      toast.error('Erreur lors de la suppression');
+    } catch (error: any) {
+      const message = error.response?.data?.detail || 'Erreur lors de la suppression';
+      toast.error(message);
     }
   };
 
@@ -115,12 +120,14 @@ export const Genres: React.FC = () => {
               <button
                 onClick={() => handleEdit(genre)}
                 className="p-2 hover:bg-yellow-500/20 text-[var(--text-muted)] hover:text-yellow-500 rounded-lg transition-colors"
+                title="Modifier"
               >
                 <Edit size={16} />
               </button>
               <button
-                onClick={() => handleDelete(genre.id, genre.name)}
+                onClick={() => setDeleteModal({ open: true, genre })}
                 className="p-2 hover:bg-red-500/20 text-[var(--text-muted)] hover:text-red-500 rounded-lg transition-colors"
+                title="Supprimer"
               >
                 <Trash2 size={16} />
               </button>
@@ -142,7 +149,7 @@ export const Genres: React.FC = () => {
         </div>
       )}
 
-      {/* Modal */}
+      {/* Create/Edit Modal */}
       {showModal && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
           <div className="bg-[var(--surface)] rounded-2xl p-6 w-full max-w-md">
@@ -169,6 +176,7 @@ export const Genres: React.FC = () => {
                 placeholder="Ex: Action, Romance..."
                 className="w-full px-4 py-3 bg-[var(--surface-light)] border border-[var(--border)] rounded-xl text-[var(--text)] focus:outline-none focus:border-[var(--primary)]"
                 autoFocus
+                onKeyDown={(e) => e.key === 'Enter' && handleSave()}
               />
             </div>
 
@@ -190,6 +198,25 @@ export const Genres: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Delete Confirmation Modal */}
+      <ConfirmModal
+        isOpen={deleteModal.open}
+        title="Supprimer le genre"
+        message={
+          deleteModal.genre?.webtoon_count > 0
+            ? `Attention : "${deleteModal.genre?.name}" est utilisé par ${deleteModal.genre?.webtoon_count} webtoon(s). Vous ne pouvez pas supprimer un genre utilisé.`
+            : `Êtes-vous sûr de vouloir supprimer le genre "${deleteModal.genre?.name}" ?`
+        }
+        confirmText={deleteModal.genre?.webtoon_count > 0 ? 'Compris' : 'Supprimer'}
+        cancelText="Annuler"
+        variant={deleteModal.genre?.webtoon_count > 0 ? 'warning' : 'danger'}
+        onConfirm={deleteModal.genre?.webtoon_count > 0 
+          ? () => setDeleteModal({ open: false, genre: null })
+          : handleDeleteConfirm
+        }
+        onCancel={() => setDeleteModal({ open: false, genre: null })}
+      />
     </div>
   );
 };

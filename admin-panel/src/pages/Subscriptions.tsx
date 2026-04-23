@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus, Edit, Trash2, CreditCard, Save, X, Check, DollarSign } from 'lucide-react';
 import { subscriptionsApi } from '../api/services';
 import toast from 'react-hot-toast';
+import { ConfirmModal } from '../components/ConfirmModal';
 
 const CURRENCIES = ['EUR', 'USD', 'XAF'];
 
@@ -10,6 +11,7 @@ export const Subscriptions: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingPlan, setEditingPlan] = useState<any>(null);
+  const [deleteModal, setDeleteModal] = useState<{ open: boolean; plan: any | null }>({ open: false, plan: null });
   const [form, setForm] = useState({
     id: '',
     name: '',
@@ -82,14 +84,16 @@ export const Subscriptions: React.FC = () => {
     setShowModal(true);
   };
 
-  const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Supprimer le plan "${name}" ?`)) return;
+  const handleDeleteConfirm = async () => {
+    if (!deleteModal.plan) return;
+    
     try {
-      await subscriptionsApi.deletePlan(id);
+      await subscriptionsApi.deletePlan(deleteModal.plan.id);
       toast.success('Plan désactivé');
+      setDeleteModal({ open: false, plan: null });
       fetchPlans();
-    } catch (error) {
-      toast.error('Erreur lors de la suppression');
+    } catch (error: any) {
+      toast.error(error.response?.data?.detail || 'Erreur lors de la suppression');
     }
   };
 
@@ -204,7 +208,7 @@ export const Subscriptions: React.FC = () => {
                 Modifier
               </button>
               <button
-                onClick={() => handleDelete(plan.id, plan.name)}
+                onClick={() => setDeleteModal({ open: true, plan })}
                 className="p-2 bg-[var(--surface-light)] hover:bg-red-500/20 text-[var(--text-secondary)] hover:text-red-500 rounded-xl transition-colors"
               >
                 <Trash2 size={16} />
@@ -214,7 +218,7 @@ export const Subscriptions: React.FC = () => {
         ))}
       </div>
 
-      {/* Modal */}
+      {/* Create/Edit Modal */}
       {showModal && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 overflow-y-auto">
           <div className="bg-[var(--surface)] rounded-2xl p-6 w-full max-w-lg my-8">
@@ -340,6 +344,18 @@ export const Subscriptions: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Delete Confirmation Modal */}
+      <ConfirmModal
+        isOpen={deleteModal.open}
+        title="Désactiver le plan"
+        message={`Êtes-vous sûr de vouloir désactiver le plan "${deleteModal.plan?.name}" ? Les utilisateurs existants conserveront leur abonnement jusqu'à expiration.`}
+        confirmText="Désactiver"
+        cancelText="Annuler"
+        variant="warning"
+        onConfirm={handleDeleteConfirm}
+        onCancel={() => setDeleteModal({ open: false, plan: null })}
+      />
     </div>
   );
 };
