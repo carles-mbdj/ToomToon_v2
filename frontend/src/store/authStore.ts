@@ -29,6 +29,7 @@ interface AuthState {
   updateProfile: (data: { username?: string; email?: string; notifications_enabled?: boolean; language?: string }) => Promise<boolean>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<boolean>;
   deleteAccount: () => Promise<boolean>;
+  refreshUser: () => Promise<void>;
   clearError: () => void;
 }
 
@@ -159,4 +160,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
   
   clearError: () => set({ error: null }),
+
+  refreshUser: async () => {
+    try {
+      const token = await AsyncStorage.getItem('auth_token');
+      if (!token) return;
+      
+      const response = await authApi.getMe();
+      set({ 
+        user: response.data, 
+        isAdmin: response.data.is_admin || false,
+      });
+    } catch (error) {
+      console.log('Error refreshing user:', error);
+    }
+  },
 }));

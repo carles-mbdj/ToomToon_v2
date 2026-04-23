@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Modal,
+  Pressable,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -35,7 +36,7 @@ export default function PaymentScreen() {
   const { planId } = useLocalSearchParams<{ planId: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { isAuthenticated, user, refreshUser } = useAuthStore();
+  const { isAuthenticated, user, refreshUser, isLoading: authLoading, checkAuth } = useAuthStore();
 
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(false);
@@ -53,14 +54,28 @@ export default function PaymentScreen() {
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [currentPaymentIntent, setCurrentPaymentIntent] = useState<any>(null);
+  const [authChecked, setAuthChecked] = useState(false);
 
+  // Check auth on mount (for direct navigation to this page)
   useEffect(() => {
+    const verifyAuth = async () => {
+      await checkAuth();
+      setAuthChecked(true);
+    };
+    verifyAuth();
+  }, []);
+
+  // Handle auth state after check is complete
+  useEffect(() => {
+    if (!authChecked || authLoading) return;
+    
     if (!isAuthenticated) {
       setShowLoginModal(true);
-      return;
+    } else {
+      setShowLoginModal(false);
+      fetchData();
     }
-    fetchData();
-  }, [isAuthenticated]);
+  }, [authChecked, authLoading, isAuthenticated]);
 
   useEffect(() => {
     if (plans.length > 0 && selectedPlanId) {
@@ -365,18 +380,18 @@ export default function PaymentScreen() {
               Plan: {plan?.name}
             </Text>
             <View style={styles.modalButtons}>
-              <TouchableOpacity
+              <Pressable
                 style={styles.modalButtonSecondary}
                 onPress={cancelPayment}
               >
                 <Text style={styles.modalButtonSecondaryText}>Annuler</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+              </Pressable>
+              <Pressable
                 style={styles.modalButtonPrimary}
                 onPress={confirmPayment}
               >
                 <Text style={styles.modalButtonPrimaryText}>Confirmer</Text>
-              </TouchableOpacity>
+              </Pressable>
             </View>
           </View>
         </View>
