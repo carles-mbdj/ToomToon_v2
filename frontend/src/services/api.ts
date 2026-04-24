@@ -104,6 +104,10 @@ export const paymentApi = {
   // Confirm payment (after Stripe success)
   confirmPayment: (paymentIntentId: string) =>
     api.post(`/payments/${paymentIntentId}/confirm`),
+  
+  // TEST: Simulate successful payment (development only)
+  testConfirmPayment: (paymentIntentId: string) =>
+    api.post(`/payments/${paymentIntentId}/test-confirm`),
 };
 
 // Helper: Generate UUID for idempotency

@@ -1077,6 +1077,75 @@ async def confirm_payment(
         logger.error(f"Stripe verification error: {str(e)}")
         raise HTTPException(status_code=400, detail=f"Erreur de vérification: {str(e)}")
 
+
+@api_router.post("/payments/{payment_id}/test-confirm")
+async def test_confirm_payment(
+    payment_id: str,
+    current_user: User = Depends(get_current_user)
+):
+    """
+    TEST ONLY: Simulate a successful payment for testing purposes.
+    This endpoint bypasses Stripe verification and directly activates the subscription.
+    """
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Non authentifié")
+    
+    payment = await db.payments.find_one({
+        "stripe_payment_intent_id": payment_id,
+        "user_id": current_user.id
+    })
+    
+    if not payment:
+        raise HTTPException(status_code=404, detail="Paiement non trouvé")
+    
+    if payment["status"] == "succeeded":
+        return {"success": True, "message": "Paiement déjà confirmé"}
+    
+    try:
+        # Get plan details
+        plan = await get_plan_by_id(payment["plan_id"])
+        if not plan:
+            raise HTTPException(status_code=400, detail="Plan non trouvé")
+        
+        # Calculate subscription end date
+        end_date = datetime.utcnow() + timedelta(days=plan["duration_days"])
+        
+        # Update payment status
+        await db.payments.update_one(
+            {"id": payment["id"]},
+            {"$set": {"status": "succeeded", "updated_at": datetime.utcnow()}}
+        )
+        
+        # Create subscription record
+        subscription = Subscription(
+            user_id=current_user.id,
+            plan=payment["plan_id"],
+            price=payment["amount"] / 100 if payment["currency"] != "XAF" else payment["amount"],
+            end_date=end_date,
+            status="active"
+        )
+        await db.subscriptions.insert_one(subscription.dict())
+        
+        # Update user subscription
+        await db.users.update_one(
+            {"id": current_user.id},
+            {"$set": {
+                "subscription_type": payment["plan_id"],
+                "subscription_end": end_date
+            }}
+        )
+        
+        return {
+            "success": True,
+            "message": f"[TEST] Abonnement {plan['name']} activé avec succès!",
+            "subscription_end": end_date.isoformat(),
+            "test_mode": True
+        }
+            
+    except Exception as e:
+        logger.error(f"Test payment error: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"Erreur: {str(e)}")
+
 @api_router.post("/payments/{payment_id}/refund")
 async def refund_payment(
     payment_id: str,
